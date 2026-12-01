@@ -203,6 +203,64 @@ class _SpanProtector:
         return tokens[token_index]
 
 
+# Abbreviations written with a final dot, lowercased: only forms that rarely
+# end a sentence and are never ordinary words once the dot is gone. "no." and
+# "min." stay out because "No. That's wrong." is as likely as "No. 5". The same
+# list as vocaphone's and VocaMac's SentenceAbbreviations.
+_ABBREVIATIONS = frozenset(
+    (
+        "e.g.",
+        "i.e.",
+        "etc.",
+        "vs.",
+        "approx.",
+        "a.m.",
+        "p.m.",
+        "cf.",
+        "fig.",
+        "al.",
+        "mr.",
+        "mrs.",
+        "ms.",
+        "dr.",
+        "prof.",
+        "st.",
+        "sr.",
+        "jr.",
+    )
+)
+_INITIALISM = re.compile(r"(?:[^\W\d_]\.){2,}")
+_WORD_OPENERS = "([\"'“‘"
+
+
+class _Abbreviations:
+    """The full stops that do not end a sentence: abbreviations and ellipses.
+
+    Capitalizing after every full stop turned "pears, etc. and then" into
+    "pears, etc. And then" and "wait... maybe" into "wait... Maybe". The styles
+    consult this before they add a capital, and only ever decline to add one:
+    a capital the engine wrote after "etc." stays, because there the
+    abbreviation really did end the sentence.
+    """
+
+    @classmethod
+    def ends_word(cls, text: str, end: int) -> bool:
+        """Whether ``text[:end]`` ends in a dot that belongs to its word.
+
+        A listed abbreviation, an initialism ("U.S.") or an ellipsis.
+        """
+        start = end
+        while start > 0 and not text[start - 1].isspace():
+            start -= 1
+        word = text[start:end].lstrip(_WORD_OPENERS)
+        if not word.endswith("."):
+            return False
+        if word.endswith(".."):
+            return True
+        lowered = word.lower()
+        return lowered in _ABBREVIATIONS or bool(_INITIALISM.fullmatch(lowered))
+
+
 _SEGMENTERS = threading.local()
 
 
@@ -252,8 +310,24 @@ class _SegmenterEngine:
         if code in LANGUAGE_CODES:
             sentences = [str(sentence) for sentence in cls.segmenter(code).segment(text)]
             if sentences and "".join(sentences) == text:
-                return sentences
-        return cls.split_on_terminators(text, punctuation)
+                return cls.join_abbreviations(sentences)
+        return cls.join_abbreviations(cls.split_on_terminators(text, punctuation))
+
+    @classmethod
+    def join_abbreviations(cls, sentences: list[str]) -> list[str]:
+        """Rejoin a sentence the segmenter split after "approx." or "wait...".
+
+        pysbd knows some abbreviations and not others, and the terminator
+        fallback knows none.
+        """
+        joined: list[str] = []
+        for sentence in sentences:
+            previous = joined[-1].rstrip() if joined else ""
+            if previous and _Abbreviations.ends_word(previous, len(previous)):
+                joined[-1] += sentence
+            else:
+                joined.append(sentence)
+        return joined
 
 
 _FIRST_LETTER = re.compile(r"^([\"'“‘(\[]*)([^\W\d_])")
@@ -305,6 +379,8 @@ class _SentenceCaser:
     @classmethod
     def _capitalize_match(cls, match: re.Match[str]) -> str:
         lead, bracket, char = match.groups()
+        if lead.startswith(".") and _Abbreviations.ends_word(match.string, match.start() + 1):
+            return match.group(0)
         return f"{lead}{bracket}{char.upper()}"
 
 
@@ -320,7 +396,7 @@ class _StyleApplier:
         drop_term = bool(
             punctuation.terminator
             and formatted.endswith(punctuation.terminator)
-            and not formatted.endswith("..")
+            and not _Abbreviations.ends_word(formatted, len(formatted))
         )
         if drop_term:
             return formatted[: -len(punctuation.terminator)]

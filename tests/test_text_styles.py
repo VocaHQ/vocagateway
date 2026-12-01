@@ -117,6 +117,45 @@ def test_an_ellipsis_is_never_mistaken_for_aaaa(style: str) -> None:
     assert "..." in styled
 
 
+@pytest.mark.parametrize(
+    ("spoken", "formal"),
+    [
+        ("we bought pears, etc. and then we left", "We bought pears, etc. and then we left."),
+        ("it is tabs vs. spaces again", "It is tabs vs. spaces again."),
+        ("the file is approx. two megabytes", "The file is approx. two megabytes."),
+        ("wait... maybe we should not", "Wait... maybe we should not."),
+        ("meet at 5 p.m. and then we leave", "Meet at 5 p.m. and then we leave."),
+        ("use a linter, e.g. the one we picked", "Use a linter, e.g. the one we picked."),
+    ],
+)
+def test_no_capital_after_an_abbreviation(spoken: str, formal: str) -> None:
+    """A dot that belongs to its word does not end the sentence."""
+    unterminated = formal[:-1]
+    assert apply_writing_style(spoken, FORMAL_STYLE, "en") == formal
+    assert apply_writing_style(spoken, CASUAL_STYLE, "en") == unterminated
+    assert apply_writing_style(spoken, EXCITED_STYLE, "en") == f"{unterminated}!"
+    assert apply_writing_style(spoken, VERY_CASUAL_STYLE, "en") == spoken
+
+
+def test_real_sentence_ends_still_take_a_capital() -> None:
+    spoken = "he said no. then he left at 9 am. we stayed"
+    assert apply_writing_style(spoken, FORMAL_STYLE, "en") == (
+        "He said no. Then he left at 9 am. We stayed."
+    )
+
+
+def test_a_capital_after_an_abbreviation_is_kept() -> None:
+    """Only a capital the style would add is declined; the engine's stays."""
+    spoken = "we bought pears, etc. Then we left"
+    assert apply_writing_style(spoken, FORMAL_STYLE, "en") == "We bought pears, etc. Then we left."
+    assert apply_writing_style(spoken, EXCITED_STYLE, "en") == "We bought pears, etc. Then we left!"
+
+
+def test_casual_keeps_the_dot_of_a_closing_abbreviation() -> None:
+    spoken = "bring apples, pears, etc."
+    assert apply_writing_style(spoken, CASUAL_STYLE, "en") == "Bring apples, pears, etc."
+
+
 def test_a_trailing_address_does_not_gain_a_adc01() -> None:
     assert apply_writing_style("See example.com/docs.", FORMAL_STYLE) == ("See example.com/docs.")
 
