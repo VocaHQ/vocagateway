@@ -229,7 +229,125 @@ _ABBREVIATIONS = frozenset(
         "jr.",
     )
 )
+# Titles that lead into a name ("Dr. Patel"): a full stop after one never ends
+# a sentence, whatever is capitalized after it.
+_TITLES = frozenset(("mr", "mrs", "ms", "dr", "st", "vs", "prof", "sr", "jr"))
+# Words that open sentences and are almost never names: when the engine
+# capitalized one after "etc." it started a new sentence there ("etc. Then we
+# left"). Any other capital may be a name ("etc. Sarah left"), and the sentence
+# goes on. The same lists as vocaphone's TranscriptStyler.
+_SENTENCE_OPENERS = frozenset(
+    (
+        "the",
+        "an",
+        "and",
+        "or",
+        "but",
+        "so",
+        "if",
+        "then",
+        "than",
+        "because",
+        "of",
+        "to",
+        "in",
+        "on",
+        "at",
+        "by",
+        "for",
+        "with",
+        "from",
+        "as",
+        "into",
+        "about",
+        "over",
+        "after",
+        "before",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "am",
+        "it's",
+        "that's",
+        "do",
+        "does",
+        "did",
+        "have",
+        "has",
+        "had",
+        "would",
+        "could",
+        "should",
+        "can",
+        "it",
+        "its",
+        "this",
+        "that",
+        "these",
+        "those",
+        "there",
+        "here",
+        "we",
+        "you",
+        "he",
+        "she",
+        "they",
+        "me",
+        "him",
+        "her",
+        "them",
+        "my",
+        "your",
+        "his",
+        "our",
+        "their",
+        "what",
+        "when",
+        "where",
+        "why",
+        "how",
+        "who",
+        "which",
+        "not",
+        "just",
+        "also",
+        "very",
+        "yes",
+        "no",
+        "okay",
+        "ok",
+        "yeah",
+        "yep",
+        "well",
+        "hey",
+        "hi",
+        "hello",
+        "oh",
+        "right",
+        "alright",
+        "sure",
+        "thanks",
+        "please",
+        "now",
+        "anyway",
+        "actually",
+        "um",
+        "uh",
+        "i",
+        "i'm",
+        "i'll",
+        "i'd",
+        "i've",
+        "i're",
+        "i's",
+    )
+)
 _INITIALISM = re.compile(r"(?:[^\W\d_]\.){2,}")
+_ABBREVIATION_STOP = re.compile(r"\.\s+")
+_FIRST_WORD = re.compile(r"\s*[\"'“‘(\[]*([^\W\d_][\w'’]*)")
 _WORD_OPENERS = "([\"'“‘"
 
 
@@ -259,6 +377,27 @@ class _Abbreviations:
             return True
         lowered = word.lower()
         return lowered in _ABBREVIATIONS or bool(_INITIALISM.fullmatch(lowered))
+
+    @classmethod
+    def continues_after(cls, before: str, after: str) -> bool:
+        """Whether the sentence goes on from ``before``, ending in an abbreviation, into ``after``.
+
+        It always does after an ellipsis and a title ("Dr. Patel"), and before
+        a lowercase word ("etc. and then"). Before a capital it ends only when
+        the engine capitalized a word that opens sentences ("etc. Then",
+        "etc. I"), not one that may be a name ("etc. Sarah").
+        """
+        if not cls.ends_word(before, len(before)):
+            return False
+        if before.endswith(".."):
+            return True
+        last_word = before.rsplit(maxsplit=1)[-1].lstrip(_WORD_OPENERS)
+        if last_word[:-1].lower() in _TITLES:
+            return True
+        first_word = _FIRST_WORD.match(after)
+        if first_word is None or not first_word.group(1)[0].isupper():
+            return True
+        return first_word.group(1).lower().replace("’", "'") not in _SENTENCE_OPENERS
 
 
 _SEGMENTERS = threading.local()
@@ -310,24 +449,47 @@ class _SegmenterEngine:
         if code in LANGUAGE_CODES:
             sentences = [str(sentence) for sentence in cls.segmenter(code).segment(text)]
             if sentences and "".join(sentences) == text:
-                return cls.join_abbreviations(sentences)
-        return cls.join_abbreviations(cls.split_on_terminators(text, punctuation))
+                return cls.split_after_abbreviations(cls.join_abbreviations(sentences))
+        return cls.split_after_abbreviations(
+            cls.join_abbreviations(cls.split_on_terminators(text, punctuation)),
+        )
 
     @classmethod
     def join_abbreviations(cls, sentences: list[str]) -> list[str]:
         """Rejoin a sentence the segmenter split after "approx." or "wait...".
 
         pysbd knows some abbreviations and not others, and the terminator
-        fallback knows none.
+        fallback knows none. A split stays where the engine began a new
+        sentence after the abbreviation ("etc. Then we left").
         """
         joined: list[str] = []
         for sentence in sentences:
             previous = joined[-1].rstrip() if joined else ""
-            if previous and _Abbreviations.ends_word(previous, len(previous)):
+            if previous and _Abbreviations.continues_after(previous, sentence):
                 joined[-1] += sentence
             else:
                 joined.append(sentence)
         return joined
+
+    @classmethod
+    def split_after_abbreviations(cls, sentences: list[str]) -> list[str]:
+        """Split where the engine began a sentence after an abbreviation.
+
+        pysbd keeps "etc. I left" together; the phone's styler ends the
+        sentence there, and so does this.
+        """
+        split: list[str] = []
+        for sentence in sentences:
+            start = 0
+            for stop in _ABBREVIATION_STOP.finditer(sentence):
+                before = sentence[: stop.start() + 1]
+                if not _Abbreviations.ends_word(before, len(before)):
+                    continue
+                if not _Abbreviations.continues_after(before, sentence[stop.end() :]):
+                    split.append(sentence[start : stop.end()])
+                    start = stop.end()
+            split.append(sentence[start:])
+        return split
 
 
 _FIRST_LETTER = re.compile(r"^([\"'“‘(\[]*)([^\W\d_])")
@@ -360,7 +522,8 @@ class _SentenceCaser:
     def split_terminator(cls, sentence: str, punctuation: Punctuation) -> tuple[str, str]:
         body = sentence.strip()
         has_terminator = bool(body and body[-1] in punctuation.terminators)
-        if has_terminator and not body.endswith(".."):
+        # An ellipsis or an abbreviation keeps its dots: "etc.," and "etc.!".
+        if has_terminator and not _Abbreviations.ends_word(body, len(body)):
             return body[:-1], body[-1]
         return body, ""
 

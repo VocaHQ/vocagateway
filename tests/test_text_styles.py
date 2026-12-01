@@ -137,23 +137,115 @@ def test_no_capital_after_an_abbreviation(spoken: str, formal: str) -> None:
     assert apply_writing_style(spoken, VERY_CASUAL_STYLE, "en") == spoken
 
 
-def test_real_sentence_ends_still_take_a_capital() -> None:
-    spoken = "he said no. then he left at 9 am. we stayed"
-    assert apply_writing_style(spoken, FORMAL_STYLE, "en") == (
-        "He said no. Then he left at 9 am. We stayed."
-    )
+# The cases of vocaphone's assets/dictation/capitals.json that a gateway style
+# decides, so the phone's styler and these styles give the same text.
+CAPITALS_CASES = [
+    ("meet at 5 p.m. and then we leave", "clean", "meet at 5 p.m. and then we leave."),
+    ("meet at 5 p.m. and then we leave", "formal", "Meet at 5 p.m. and then we leave."),
+    ("meet at 5 p.m. and then we leave", "casual", "Meet at 5 p.m. and then we leave"),
+    ("meet at 5 p.m. and then we leave", "excited", "Meet at 5 p.m. and then we leave!"),
+    ("use a linter, e.g. the one we picked", "formal", "Use a linter, e.g. the one we picked."),
+    ("use a linter, e.g. the one we picked", "casual", "Use a linter, e.g. the one we picked"),
+    ("use a linter, e.g. the one we picked", "excited", "Use a linter, e.g. the one we picked!"),
+    ("wait... maybe we should not", "clean", "wait... maybe we should not."),
+    ("wait... maybe we should not", "formal", "Wait... maybe we should not."),
+    ("wait... maybe we should not", "casual", "Wait... maybe we should not"),
+    ("wait... maybe we should not", "excited", "Wait... maybe we should not!"),
+    (
+        "we bought apples, pears, etc. and then we left",
+        "clean",
+        "we bought apples, pears, etc. and then we left.",
+    ),
+    (
+        "we bought apples, pears, etc. and then we left",
+        "formal",
+        "We bought apples, pears, etc. and then we left.",
+    ),
+    (
+        "we bought apples, pears, etc. and then we left",
+        "casual",
+        "We bought apples, pears, etc. and then we left",
+    ),
+    (
+        "we bought apples, pears, etc. and then we left",
+        "very_casual",
+        "we bought apples, pears, etc. and then we left",
+    ),
+    (
+        "we bought apples, pears, etc. and then we left",
+        "excited",
+        "We bought apples, pears, etc. and then we left!",
+    ),
+    ("it is tabs vs. spaces again", "formal", "It is tabs vs. spaces again."),
+    ("it is tabs vs. spaces again", "casual", "It is tabs vs. spaces again"),
+    ("it is tabs vs. spaces again", "excited", "It is tabs vs. spaces again!"),
+    ("the file is approx. two megabytes", "formal", "The file is approx. two megabytes."),
+    ("the file is approx. two megabytes", "casual", "The file is approx. two megabytes"),
+    ("the file is approx. two megabytes", "excited", "The file is approx. two megabytes!"),
+    ("bring apples, pears, etc.", "clean", "bring apples, pears, etc."),
+    ("bring apples, pears, etc.", "formal", "Bring apples, pears, etc."),
+    ("bring apples, pears, etc.", "casual", "Bring apples, pears, etc."),
+    ("we left at 5 p.m. Then it rained", "clean", "we left at 5 p.m. Then it rained."),
+    ("we left at 5 p.m. Then it rained", "formal", "We left at 5 p.m. Then it rained."),
+    ("we left at 5 p.m. Then it rained", "casual", "We left at 5 p.m. Then it rained"),
+    ("we bought pears, etc. Then we left", "formal", "We bought pears, etc. Then we left."),
+    ("we bought pears, etc. Then we left", "casual", "We bought pears, etc. Then we left"),
+    ("we bought pears, etc. Then we left", "very_casual", "we bought pears, etc., then we left"),
+    ("we bought pears, etc. Then we left", "excited", "We bought pears, etc.! Then we left!"),
+    (
+        "we invited Tom, Ann, etc. Sarah left early",
+        "formal",
+        "We invited Tom, Ann, etc. Sarah left early.",
+    ),
+    (
+        "we invited Tom, Ann, etc. Sarah left early",
+        "excited",
+        "We invited Tom, Ann, etc. Sarah left early!",
+    ),
+    ("ask Dr. Who is on call", "excited", "Ask Dr. Who is on call!"),
+    (
+        "we work in the U.S. with Sarah Jane Smith",
+        "clean",
+        "we work in the U.S. with Sarah Jane Smith.",
+    ),
+    (
+        "we work in the U.S. with Sarah Jane Smith",
+        "formal",
+        "We work in the U.S. with Sarah Jane Smith.",
+    ),
+    (
+        "we work in the U.S. with Sarah Jane Smith",
+        "casual",
+        "We work in the U.S. with Sarah Jane Smith",
+    ),
+    ("it is done. now ship it", "formal", "It is done. Now ship it."),
+    ("it is done. now ship it", "casual", "It is done. Now ship it"),
+    ("it is done. now ship it", "excited", "It is done! Now ship it!"),
+    (
+        "he said no. then he left at 9 am. we stayed",
+        "formal",
+        "He said no. Then he left at 9 am. We stayed.",
+    ),
+    ("I am. you are", "formal", "I am. You are."),
+    ("Ask Dr. Patel. Then ship it.", "clean", "Ask Dr. Patel. Then ship it."),
+    ("Ask Dr. Patel. Then ship it.", "formal", "Ask Dr. Patel. Then ship it."),
+    ("Ask Dr. Patel. Then ship it.", "casual", "Ask Dr. Patel. Then ship it"),
+    ("Okay. Which one do you want?", "clean", "Okay. Which one do you want?"),
+    ("Okay. Which one do you want?", "formal", "Okay. Which one do you want?"),
+    ("Okay. Which one do you want?", "excited", "Okay! Which one do you want?"),
+]
 
 
-def test_a_capital_after_an_abbreviation_is_kept() -> None:
-    """Only a capital the style would add is declined; the engine's stays."""
-    spoken = "we bought pears, etc. Then we left"
-    assert apply_writing_style(spoken, FORMAL_STYLE, "en") == "We bought pears, etc. Then we left."
-    assert apply_writing_style(spoken, EXCITED_STYLE, "en") == "We bought pears, etc. Then we left!"
+@pytest.mark.parametrize(("spoken", "style", "styled"), CAPITALS_CASES)
+def test_capitals_match_the_phone(spoken: str, style: str, styled: str) -> None:
+    """Abbreviations, ellipses, titles and the engine's own capitals.
 
-
-def test_casual_keeps_the_dot_of_a_closing_abbreviation() -> None:
-    spoken = "bring apples, pears, etc."
-    assert apply_writing_style(spoken, CASUAL_STYLE, "en") == "Bring apples, pears, etc."
+    No capital is added after a dot that belongs to its word. A sentence ends
+    there only when the engine capitalized a word that opens sentences ("etc.
+    Then", "etc. I"), never before a possible name ("etc. Sarah") or after a
+    title, and the abbreviation keeps its dot ("etc.,", "etc.!").
+    """
+    assert apply_writing_style(spoken, style, "en") == styled
 
 
 def test_a_trailing_address_does_not_gain_a_adc01() -> None:
