@@ -235,7 +235,12 @@ def _check_app() -> None:
 
     if not DEFAULT_CATALOG:
         raise RuntimeError("the model catalog is empty")
-    for path in (main.WEBUI_DIR / "index.html", templating.TEMPLATES_DIR, UI_DIR / "index.html"):
+    for path in (
+        main.WEBUI_DIR / "index.html",
+        main.WEBUI_DIST_DIR / "index.html",
+        templating.TEMPLATES_DIR,
+        UI_DIR / "index.html",
+    ):
         if not path.exists():
             raise RuntimeError(f"missing {path}")
 

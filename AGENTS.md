@@ -184,7 +184,7 @@ behind a reverse proxy at a **domain root**, not a subpath.
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |
 | `deploy-pages.yml` | `web/**` on `main` | GitHub Pages |
-| `desktop.yml` | `desktop/`, `app/`, `pyproject.toml`, `uv.lock` | Packaged server with self-test, shell lint and tests, unsigned installers for macOS, Windows and Linux |
+| `desktop.yml` | `desktop/`, `app/`, `ui/`, `pyproject.toml`, `uv.lock` | Packaged server with self-test, shell lint and tests, unsigned installers for macOS, Windows and Linux |
 
 Docs-only / `AGENTS.md` PRs skip quality and container jobs. That is expected.
 

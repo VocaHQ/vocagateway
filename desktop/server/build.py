@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -23,7 +24,21 @@ def run(*command: str | Path, env: dict[str, str] | None = None) -> None:
     subprocess.run([str(part) for part in command], cwd=ROOT, env=env, check=True)
 
 
+def build_web_ui() -> None:
+    """Put the Next.js interface in app/webui/dist, which the spec packages.
+
+    Without it the gateway falls back to its classic interface, silently.
+    """
+    # Windows has npm.cmd, which only a full path finds.
+    npm = shutil.which("npm")
+    if npm is None:
+        raise SystemExit("npm is not installed; the web interface needs Node.js 22.18 or newer")
+    run(npm, "--prefix", "ui", "ci", "--no-audit", "--no-fund")
+    run(npm, "--prefix", "ui", "run", "build")
+
+
 def main() -> None:
+    build_web_ui()
     windows = sys.platform == "win32"
     apple_silicon = sys.platform == "darwin" and platform.machine() == "arm64"
     environment = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(VENV)}

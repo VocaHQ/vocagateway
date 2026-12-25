@@ -162,10 +162,12 @@ def test_the_app_has_the_gateways_version() -> None:
 
 def test_the_shell_signs_in_with_the_key_the_web_ui_reads() -> None:
     script = (ROOT / "app" / "webui" / "app.js").read_text(encoding="utf-8")
+    web_ui = (ROOT / "ui" / "lib" / "api.ts").read_text(encoding="utf-8")
     page = (ROOT / "desktop" / "ui" / "api.js").read_text(encoding="utf-8")
     shell = (ROOT / "desktop" / "src-tauri" / "src" / "windows.rs").read_text(encoding="utf-8")
     key = re.search(r'TOKEN_KEY = "([^"]+)"', script)
 
     assert key is not None
+    assert f'TOKEN_KEY = "{key.group(1)}"' in web_ui
     assert f'TOKEN_KEY = "{key.group(1)}"' in page
     assert f"localStorage.setItem('{key.group(1)}'" in shell
