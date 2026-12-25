@@ -6,6 +6,7 @@ import { api, request, useApi } from "../lib/api.ts";
 import { describeCleanup } from "../lib/cleanup.ts";
 import { diffWords } from "../lib/diff.ts";
 import { clock, duration, engineLabel, languageName } from "../lib/format.ts";
+import { record, type Recording } from "../lib/recorder.ts";
 import type { CleanupConfig, Health, Pairing, TestRun } from "../lib/types.ts";
 import { Card, Changes, copyText, Dialog, Field, Loading, PageHead, useAction, useToast } from "./ui.tsx";
 
@@ -157,7 +158,6 @@ function PairCard() {
 }
 
 const FALLBACK_LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "nl", "ru", "uk", "pl", "ar", "hi", "bn", "zh", "ja", "ko", "vi", "tr"];
-const RECORDING_TYPES = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"];
 const mean = (runs: TestRun[], field: "duration_ms" | "normalization_ms" | "inference_ms" | "cleanup_ms") =>
   runs.reduce((sum, item) => sum + item[field], 0) / runs.length;
 
@@ -171,7 +171,7 @@ function Microphone() {
   const [progress, setProgress] = useState("");
   const [results, setResults] = useState<TestRun[]>([]);
   const [error, setError] = useState("");
-  const recorder = useRef<MediaRecorder | null>(null);
+  const recorder = useRef<Recording | null>(null);
   const left = useRef(false);
   const opening = useRef(false);
   useEffect(() => {
@@ -179,7 +179,7 @@ function Microphone() {
     return () => {
       // Leaving the page must release the microphone and send nothing.
       left.current = true;
-      if (recorder.current?.state === "recording") recorder.current.stop();
+      recorder.current?.stop();
     };
   }, []);
 
@@ -192,7 +192,7 @@ function Microphone() {
       const elapsed = (Date.now() - started) / 1000;
       // A tick can land after the recorder stopped; it must not bring the recording back.
       setSeconds((current) => (current == null ? null : elapsed));
-      if (elapsed >= limit && recorder.current?.state === "recording") recorder.current.stop();
+      if (elapsed >= limit) recorder.current?.stop();
     }, 250);
     return () => clearInterval(timer);
   }, [recording, limit]);
@@ -226,13 +226,8 @@ function Microphone() {
   async function start() {
     setError("");
     setResults([]);
-    if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") {
+    if (!navigator.mediaDevices) {
       setError("This browser only records on HTTPS or localhost. Open the gateway that way, or test from your phone.");
-      return;
-    }
-    const type = RECORDING_TYPES.find((candidate) => MediaRecorder.isTypeSupported(candidate));
-    if (!type) {
-      setError("This browser cannot record audio in a format the gateway accepts.");
       return;
     }
     // A second press while the browser is asking would open a second stream, and
@@ -243,26 +238,30 @@ function Microphone() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      opening.current = false;
       setError("The browser did not allow the microphone.");
+      return;
+    }
+    if (left.current) {
+      opening.current = false;
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    try {
+      recorder.current = await record(stream, (clip) => {
+        recorder.current = null;
+        setSeconds(null);
+        if (!left.current) void transcribe(clip);
+      });
+    } catch {
+      setError("This browser cannot record audio in a format the gateway accepts.");
       return;
     } finally {
       opening.current = false;
     }
-    if (left.current) {
-      stream.getTracks().forEach((track) => track.stop());
-      return;
-    }
-    const chunks: Blob[] = [];
-    const current = new MediaRecorder(stream, { mimeType: type });
-    current.ondataavailable = (event) => chunks.push(event.data);
-    current.onstop = () => {
-      stream.getTracks().forEach((track) => track.stop());
-      setSeconds(null);
-      if (!left.current) void transcribe(new Blob(chunks, { type: type.split(";")[0]! }));
-    };
-    recorder.current = current;
-    current.start();
-    setSeconds(0);
+    // The page can close while the recorder starts.
+    if (left.current) recorder.current.stop();
+    else setSeconds(0);
   }
 
   return (
