@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import os
 import platform
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 MACOS = "macOS"
 APPLE_SILICON = "Apple silicon"
@@ -161,6 +164,10 @@ class _EngineHost:
         return f"device {device_id}" if device_id else fallback
 
 
+def _windows_kernel() -> Any:
+    return ctypes.windll.kernel32  # type: ignore[attr-defined]
+
+
 class _SysProbe:
     @classmethod
     def resolve_binary(cls, binary: str) -> str | None:
@@ -200,6 +207,8 @@ class _SysProbe:
             if raw.isdigit():
                 return round(int(raw) / GIBIBYTE, 1)
             return 0
+        if sys.platform == "win32":
+            return cls._windows_ram_gb()
         return cls._linux_ram_gb()
 
     @classmethod
@@ -222,6 +231,16 @@ class _SysProbe:
         except OSError:
             return False
         return any(marker in cgroup for marker in ("docker", "containerd", "kubepods", "podman"))
+
+    @classmethod
+    def _windows_ram_gb(cls) -> float:
+        # MEMORYSTATUSEX, 64 bytes: its own size and the load share the first
+        # eight, and the total physical memory is the next eight.
+        status = (ctypes.c_ulonglong * 8)()
+        status[0] = ctypes.sizeof(status)
+        if not _windows_kernel().GlobalMemoryStatusEx(ctypes.byref(status)):
+            return 0
+        return round(status[1] / GIBIBYTE, 1)
 
     @classmethod
     def _linux_ram_gb(cls) -> float:
