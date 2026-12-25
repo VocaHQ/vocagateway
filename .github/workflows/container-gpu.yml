@@ -1,0 +1,95 @@
+name: Container (GPU)
+
+# The cuda and vulkan images are built by operators from this Dockerfile and are
+# never published, so this is the only place a break in them shows up before
+# someone hits it. No runner here has a GPU: the job proves that each image
+# assembles, not that it transcribes.
+#
+# It runs when the image definition changes. A dependency update does not trigger
+# it, because the Python layer is the same one container.yml builds for cpu; the
+# weekly run catches the rare update that breaks only these images, along with
+# base images and packages that change underneath an unchanged Dockerfile.
+on:
+  push:
+    branches: [main]
+    paths: &gpu-paths
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/container-gpu.yml'
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *gpu-paths
+  workflow_dispatch:
+  schedule:
+    - cron: '43 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      # One accelerator failing says nothing about the other.
+      fail-fast: false
+      matrix:
+        include:
+          - accel: vulkan
+            reclaim-disk: false
+            build_jobs: 4
+            cmake_extra: ''
+          # The CUDA devel/runtime bases and Python engine layers are still much
+          # larger than the other variants, so reclaim the runner's unused SDKs.
+          - accel: cuda
+            reclaim-disk: true
+            build_jobs: 3
+            # Compiling every CUDA architecture dominates the job despite the
+            # image never running on a GPU. Ada is a representative real-code
+            # compile; CPU dispatch is already built and exercised for cpu.
+            # Operator builds keep the portable Dockerfile default.
+            cmake_extra: >-
+              -DCMAKE_CUDA_ARCHITECTURES=89-real
+              -DGGML_CPU_ALL_VARIANTS=OFF
+    name: build (${{ matrix.accel }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reclaim runner disk space
+        if: matrix.reclaim-disk
+        run: |
+          # Preinstalled SDKs this build never touches. Worth ~25 GB, which is
+          # the difference between the cuda image building and the runner
+          # filling up partway through.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/local/share/boost "${AGENT_TOOLSDIRECTORY}"
+          df -h /
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build ${{ matrix.accel }} image
+        run: |
+          # Nothing runs the result, so it stops at the cache.
+          docker buildx build \
+            --tag "vocagateway:test-${ACCEL}" \
+            --build-arg "ACCEL=${ACCEL}" \
+            --build-arg "BUILD_JOBS=${BUILD_JOBS}" \
+            --build-arg "WHISPER_CMAKE_EXTRA=${CMAKE_EXTRA}" \
+            --build-arg "LLAMA_CMAKE_EXTRA=${CMAKE_EXTRA}" \
+            --build-arg VOCAGATEWAY_GIT_COMMIT="${GITHUB_SHA}" \
+            --cache-from "type=gha,scope=gateway-${ACCEL}" \
+            --cache-to "type=gha,mode=max,scope=gateway-${ACCEL}" \
+            --output type=cacheonly \
+            .
+        env:
+          ACCEL: ${{ matrix.accel }}
+          BUILD_JOBS: ${{ matrix.build_jobs }}
+          CMAKE_EXTRA: ${{ matrix.cmake_extra }}
