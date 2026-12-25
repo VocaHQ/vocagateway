@@ -54,6 +54,7 @@ Rules:
 | `tests/` | pytest (`asyncio_mode = auto`) |
 | `docs/` | Operator docs; `models.md` is generated |
 | `web/` | Public landing page, not the admin UI |
+| `desktop/` | Desktop app: Tauri shell (`src-tauri/`) and screens (`ui/`) around a PyInstaller build of `app/` (`server/`). See [docs/desktop.md](docs/desktop.md) |
 | `scripts/` | LaunchAgent/systemd installers, pin harvest, model-doc generator |
 | `compose.yaml` | Container deploy built from this checkout; `.env` is the Compose token source |
 | `compose.prod.yaml` | The same deployment pulling a published image, once a release has pushed one. Self-contained, so it can be downloaded on its own; `tests/test_compose_files.py` keeps it from drifting |
@@ -82,7 +83,8 @@ which the container builds for itself).
 | `just site` | landing page at `http://127.0.0.1:4173/` |
 
 Also: `just run-local` (loopback bind), `just token` / `just status` / `just diag`,
-`just up` / `just down` / `just image`, `just site-check` (`node --test web/tests/site.test.mjs`).
+`just up` / `just down` / `just image`,
+`just desktop-server` / `just desktop-dev` / `just desktop-build`, `just site-check` (`node --test web/tests/site.test.mjs`).
 Do not `docker compose down --volumes` unless deleting models, config, and sessions is intentional.
 
 Primary CLIs: `vocagateway`, `vocagateway-token`, `vocagateway-status`,
@@ -181,6 +183,7 @@ behind a reverse proxy at a **domain root**, not a subpath.
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |
 | `deploy-pages.yml` | `web/**` on `main` | GitHub Pages |
+| `desktop.yml` | `desktop/`, `app/`, `pyproject.toml`, `uv.lock` | Packaged server with self-test, shell lint and tests, unsigned installers for macOS, Windows and Linux |
 
 Docs-only / `AGENTS.md` PRs skip quality and container jobs. That is expected.
 
