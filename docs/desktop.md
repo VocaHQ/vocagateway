@@ -76,7 +76,7 @@ are installed. On macOS it also looks in Homebrew's folders.
 
 ## Building it
 
-You need [uv](https://docs.astral.sh/uv/), Node 22 or later, Rust, and
+You need [uv](https://docs.astral.sh/uv/), Node 22.18 or later, Rust, and
 [Tauri's system packages](https://tauri.app/start/prerequisites/). Each system
 builds its own installer; there is no cross-building.
 
@@ -88,8 +88,9 @@ npm run dev      # the app, using that server
 npm run build    # installers, in desktop/src-tauri/target/release/bundle
 ```
 
-Run `npm run server` again after changing `app/`. It ends with a self-test that
-fails if an engine or FFmpeg cannot load. `server/smoke.py` starts and stops the
+Run `npm run server` again after changing `app/` or `ui/`. It builds the web
+interface first, and ends with a self-test that fails if that, an engine or
+FFmpeg is missing. `server/smoke.py` starts and stops the
 result the way the shell does.
 
 FFmpeg comes from the `imageio-ffmpeg` wheel, pinned by hash in

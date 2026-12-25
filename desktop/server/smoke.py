@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -55,11 +56,24 @@ def check(server: subprocess.Popen[str]) -> None:
         )
         with urllib.request.urlopen(request, timeout=WAIT_SECONDS) as response:
             print(f"{response.status} /{path}")
+    check_web_ui(event["url"])
     server.stdin.close()
     code = server.wait(WAIT_SECONDS)
     if code != 0:
         raise SystemExit(f"the server exited with {code}")
     print("stopped cleanly")
+
+
+def check_web_ui(url: str) -> None:
+    """The gateway serves its classic page when the package lacks the new one."""
+    with urllib.request.urlopen(url, timeout=WAIT_SECONDS) as response:
+        scripts = re.findall(r'src="/(assets/dist/[^"]+\.js)"', response.read().decode())
+    if not scripts:
+        raise SystemExit("the server serves the classic web interface, not the new one")
+    for script in scripts:
+        with urllib.request.urlopen(url + script, timeout=WAIT_SECONDS) as response:
+            response.read()
+    print(f"200 /assets/dist ({len(scripts)} scripts)")
 
 
 if __name__ == "__main__":

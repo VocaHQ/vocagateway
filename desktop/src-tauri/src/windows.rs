@@ -255,8 +255,9 @@ pub fn open_in_browser(app: &AppHandle, url: &Url) {
     }
 }
 
-/// Puts the token where both the web UI (app/webui/app.js) and the app's page
-/// (desktop/ui/api.js) look for it, before their own scripts run. The origin check keeps it from any other page.
+/// Puts the token where the web UI (ui/lib/api.ts, app/webui/app.js) and the app's
+/// page (desktop/ui/api.js) look for it, before their own scripts run. The origin
+/// check keeps it from any other page.
 fn sign_in_script(url: &Url, token: &str) -> String {
     let origin = serde_json::Value::from(url.origin().ascii_serialization());
     let token = serde_json::Value::from(token);
