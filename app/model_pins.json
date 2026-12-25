@@ -344,6 +344,22 @@
         "joiner.onnx": "fd1d02f45c2ad3d6b67cc149811ad794ab4b020ed49a0a9e2790a8619d1cddd8"
       }
     },
+    "sherpa-onnx:gigaam-v4-rnnt-ru-en-int8": {
+      "revision": "963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1",
+      "file_digests": {
+        "decoder.onnx": "af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2",
+        "encoder.int8.onnx": "fb46dc31e87e4984dae9a2505dceb2cb9bf7b45dc12992dd09425dc0a773ce9d",
+        "joiner.onnx": "5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee"
+      }
+    },
+    "sherpa-onnx:haas-ja-v1-int8": {
+      "revision": "590e659cbb14dc72b709fb0d41a5a7239e9239f3",
+      "file_digests": {
+        "decoder.int8.onnx": "908f927904f173b887df5c8b856a0111b813371f92971084ec8bc1eaff996dfa",
+        "encoder.int8.onnx": "3c9223f05eb8fb24901709c8b56cfe56459fa01f6702c824085ca16fd979e16f",
+        "joiner.int8.onnx": "bbd7583a0cad71cc5314d2076057cf7a36de62f9298f708211d9584a6dbbf196"
+      }
+    },
     "sherpa-onnx:indicconformer-as-ctc-int8": {
       "revision": "9721eb71eea141fae0982cfcdb9dd2e3d4953c4a",
       "file_digests": {
@@ -484,12 +500,28 @@
         "joiner.int8.onnx": "4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce"
       }
     },
+    "sherpa-onnx:nemotron-speech-streaming-en-0.6b-560ms-int8": {
+      "revision": "52056fdc070914a48dcd68b31b44d6a6f5b85902",
+      "file_digests": {
+        "decoder.int8.onnx": "0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98",
+        "encoder.int8.onnx": "7d932213491ad355c6e5576705dc3494731a52af87d7a1b954559340147909d8",
+        "joiner.int8.onnx": "a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23"
+      }
+    },
     "sherpa-onnx:parakeet-tdt-0.6b-v2-int8": {
       "revision": "1ab9323565ddb038682214b292f588070a538ce2",
       "file_digests": {
         "decoder.int8.onnx": "b6bb64963457237b900e496ee9994b59294526439fbcc1fecf705b31a15c6b4e",
         "encoder.int8.onnx": "a32b12d17bbbc309d0686fbbcc2987b5e9b8333a7da83fa6b089f0a2acd651ab",
         "joiner.int8.onnx": "7946164367946e7f9f29a122407c3252b680dbae9a51343eb2488d057c3c43d2"
+      }
+    },
+    "sherpa-onnx:parakeet-ultra-0.6b-int8": {
+      "revision": "4b0343cafa24552cee726dedd0c36d7aaf97d87d",
+      "file_digests": {
+        "decoder.int8.onnx": "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922",
+        "encoder.int8.onnx": "11c856ea0e80397aeff33bdb14ff80e7adf67d331da1797626a9c57b16aa1250",
+        "joiner.int8.onnx": "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2"
       }
     },
     "sherpa-onnx:parakeet-unified-en-0.6b-560ms-int8": {
@@ -518,6 +550,12 @@
         "tokenizer/vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
       }
     },
+    "sherpa-onnx:sensevoice-small-yue-int8": {
+      "revision": "355f4d4884d8afd08aef04b9007a8556d7b463b2",
+      "file_digests": {
+        "model.int8.onnx": "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d"
+      }
+    },
     "sherpa-onnx:streaming-zipformer-bn-vosk-2026-02-09": {
       "revision": "a7c3c1547450a7c546c876be9ca8a6ab54464423",
       "file_digests": {
@@ -532,6 +570,14 @@
         "decoder-epoch-99-avg-1.int8.onnx": "21e2a2acd961b3ac72f55be2f10f1a285e1b0b0ba010d7c0b6eab141411b163c",
         "encoder-epoch-99-avg-1.int8.onnx": "3810755ce7c3ab26b42a8bcf39d191308fa27fb0f53358823ba46141d03b7eb3",
         "joiner-epoch-99-avg-1.int8.onnx": "e085d73b593cf9b0707f370dbd656d58327d3fe36d80d849202ef81df02cb01e"
+      }
+    },
+    "sherpa-onnx:x-asr-zh-en-punct-int8": {
+      "revision": "ce812cc05d858539a68dd42e86f4fd7a9ce1acf0",
+      "file_digests": {
+        "decoder-epoch-99-avg-1.onnx": "a9fe7c320337e6f510809c028a8accf074d45f42aab852e2d29830babc41a3f9",
+        "encoder-epoch-99-avg-1.int8.onnx": "fe0198b52626f2a1012ebb6d6a7259c5137c4c964f3a524135e353f4687b5d14",
+        "joiner-epoch-99-avg-1.int8.onnx": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3"
       }
     },
     "whisper.cpp:ggml-apex-hinglish-q5_0.bin": {

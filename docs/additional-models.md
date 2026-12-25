@@ -19,10 +19,28 @@ noise, language, and model quantization all affect speed and accuracy.
   English NAR quantization. The MLX adapter supplies a transcription prompt so an
   explicit language selection does not turn into a translation request.
 
+- **Parakeet Ultra 0.6B INT8** is Moondream's post-training of Parakeet TDT 0.6B
+  v3: same size, same 25 European languages. Moondream reports lower error rates
+  than v3, most clearly outside English and in background noise.
+- **Nemotron Speech Streaming English INT8** is NVIDIA's English cache-aware
+  streaming model with 560 ms chunks. It is released under the NVIDIA Open Model
+  License.
+- **GigaAM v4 RNNT** covers Russian and English and writes its own punctuation.
+- **Haas Japanese v1.0 INT8** transcribes Japanese only.
+- **X-ASR INT8** covers Mandarin and English in one compact download, with
+  punctuation. This export decodes whole recordings and does not stream.
+- **SenseVoice Small Cantonese INT8** is a Cantonese fine-tune of SenseVoice.
+
 Sources: [Cohere](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026),
 [sherpa Cohere](https://k2-fsa.github.io/sherpa/onnx/cohere_transcribe/index.html),
 [Parakeet Unified](https://huggingface.co/nvidia/parakeet-unified-en-0.6b),
-[Granite](https://huggingface.co/ibm-granite/granite-speech-4.1-2b).
+[Granite](https://huggingface.co/ibm-granite/granite-speech-4.1-2b),
+[Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra),
+[Nemotron Speech](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b),
+[GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4),
+[Haas](https://huggingface.co/third-intelligence/Haas-ja-v1.0),
+[X-ASR](https://huggingface.co/GilgameshWind/X-ASR-zh-en),
+[SenseVoice Cantonese](https://huggingface.co/ASLP-lab/WSYue-ASR).
 
 ## Indian languages
 

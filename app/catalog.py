@@ -59,6 +59,7 @@ SWEDISH_LANGUAGE_CODE = "sv"
 UKRAINIAN_LANGUAGE_CODE = "uk"
 VIETNAMESE_LANGUAGE_CODE = "vi"
 CHINESE_LANGUAGE_CODE = "zh"
+CANTONESE_LANGUAGE_CODE = "yue"
 HINDI_LANGUAGE_CODE = "hi"
 BENGALI_LANGUAGE_CODE = "bn"
 HINGLISH_ROMAN_LANGUAGE_CODE = "hinglish_roman"
@@ -116,6 +117,7 @@ FASTER_WHISPER_LARGE_V3_SIZE_BYTES = 3_090_839_273
 FASTER_WHISPER_MEDIUM_SIZE_BYTES = 1_530_575_217
 FASTER_WHISPER_MEDIUM_EN_SIZE_BYTES = 1_530_460_562
 ACCURATE_QUALITY = "Accurate"
+ACCURATE_MULTILINGUAL_QUALITY = "Accurate multilingual · punctuation"
 # Buffered streaming exports pay for their low latency in throughput: they
 # re-encode a whole context window per step, so they must not sit in a picker
 # under a label like "Fast" beside the batch export of the same weights.
@@ -137,14 +139,24 @@ HINGLISH_MODEL_SIZE_BYTES = 574_041_195
 
 MODEL_SAFETENSORS = "model.safetensors"
 JOINER_INT8_FILE = "joiner.int8.onnx"
+INT8_TRANSDUCER_FILES = (ENCODER_INT8_FILE, DECODER_INT8_FILE, JOINER_INT8_FILE, TOKENS_FILE)
 NEMO_TRANSDUCER_TYPE = "nemo_transducer"
 STREAMING_TRANSDUCER_TYPE = "streaming_zipformer"
 COHERE_TRANSCRIBE_TYPE = "cohere_transcribe"
+# An icefall/k2 transducer that decodes whole files. NeMo transducers need a
+# different loader, and streaming Zipformers a different recognizer.
+ZIPFORMER_TRANSDUCER_TYPE = "zipformer_transducer"
 ENGLISH_CODES = (ENGLISH_LANGUAGE_CODE,)
 GRANITE_MULTILINGUAL_SIZE_BYTES = 4_636_316_308
 PARAKEET_UNIFIED_SIZE_BYTES = 663_043_117
 PARAKEET_UNIFIED_STREAMING_SIZE_BYTES = 663_048_978
 COHERE_SIZE_BYTES = 2_888_052_036
+PARAKEET_ULTRA_SIZE_BYTES = 671_607_441
+HAAS_JA_SIZE_BYTES = 659_369_220
+GIGAAM_V4_SIZE_BYTES = 247_400_177
+X_ASR_SIZE_BYTES = 175_693_762
+SENSEVOICE_CANTONESE_SIZE_BYTES = 237_431_441
+NEMOTRON_ENGLISH_SIZE_BYTES = 661_919_416
 
 # Qwen3-ASR's upstream card lists 30 languages plus Chinese dialects. The
 # dialects are represented by the model's Mandarin/`yue` capability rather
@@ -152,7 +164,7 @@ COHERE_SIZE_BYTES = 2_888_052_036
 _QWEN3_LANGUAGE_CODES: tuple[str, ...] = (
     ENGLISH_LANGUAGE_CODE,
     CHINESE_LANGUAGE_CODE,
-    "yue",
+    CANTONESE_LANGUAGE_CODE,
     JAPANESE_LANGUAGE_CODE,
     KOREAN_LANGUAGE_CODE,
     SPANISH_LANGUAGE_CODE,
@@ -180,6 +192,36 @@ _QWEN3_LANGUAGE_CODES: tuple[str, ...] = (
     "hu",
     "mk",
     "ro",
+)
+
+
+# The 25 languages of Parakeet TDT 0.6B v3 and of every model post-trained from it.
+_PARAKEET_EUROPEAN_CODES: tuple[str, ...] = (
+    BULGARIAN_LANGUAGE_CODE,
+    CROATIAN_LANGUAGE_CODE,
+    CZECH_LANGUAGE_CODE,
+    DANISH_LANGUAGE_CODE,
+    DUTCH_LANGUAGE_CODE,
+    ENGLISH_LANGUAGE_CODE,
+    ESTONIAN_LANGUAGE_CODE,
+    FINNISH_LANGUAGE_CODE,
+    FRENCH_LANGUAGE_CODE,
+    GERMAN_LANGUAGE_CODE,
+    GREEK_LANGUAGE_CODE,
+    HUNGARIAN_LANGUAGE_CODE,
+    ITALIAN_LANGUAGE_CODE,
+    LATVIAN_LANGUAGE_CODE,
+    LITHUANIAN_LANGUAGE_CODE,
+    MALTESE_LANGUAGE_CODE,
+    POLISH_LANGUAGE_CODE,
+    PORTUGUESE_LANGUAGE_CODE,
+    ROMANIAN_LANGUAGE_CODE,
+    SLOVAK_LANGUAGE_CODE,
+    SLOVENIAN_LANGUAGE_CODE,
+    SPANISH_LANGUAGE_CODE,
+    SWEDISH_LANGUAGE_CODE,
+    RUSSIAN_LANGUAGE_CODE,
+    UKRAINIAN_LANGUAGE_CODE,
 )
 
 
@@ -943,7 +985,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         model_type="sense_voice",
         language_codes=(
             CHINESE_LANGUAGE_CODE,
-            "yue",
+            CANTONESE_LANGUAGE_CODE,
             ENGLISH_LANGUAGE_CODE,
             JAPANESE_LANGUAGE_CODE,
             KOREAN_LANGUAGE_CODE,
@@ -961,7 +1003,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         "Parakeet TDT 0.6B v3 INT8",
         _megabytes("672"),
         "25 European languages",
-        "Accurate multilingual · punctuation",
+        ACCURATE_MULTILINGUAL_QUALITY,
         4,
         archive_url=(
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
@@ -975,33 +1017,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
             TOKENS_FILE,
         ),
         model_type=NEMO_TRANSDUCER_TYPE,
-        language_codes=(
-            BULGARIAN_LANGUAGE_CODE,
-            CROATIAN_LANGUAGE_CODE,
-            CZECH_LANGUAGE_CODE,
-            DANISH_LANGUAGE_CODE,
-            DUTCH_LANGUAGE_CODE,
-            ENGLISH_LANGUAGE_CODE,
-            ESTONIAN_LANGUAGE_CODE,
-            FINNISH_LANGUAGE_CODE,
-            FRENCH_LANGUAGE_CODE,
-            GERMAN_LANGUAGE_CODE,
-            GREEK_LANGUAGE_CODE,
-            HUNGARIAN_LANGUAGE_CODE,
-            ITALIAN_LANGUAGE_CODE,
-            LATVIAN_LANGUAGE_CODE,
-            LITHUANIAN_LANGUAGE_CODE,
-            MALTESE_LANGUAGE_CODE,
-            POLISH_LANGUAGE_CODE,
-            PORTUGUESE_LANGUAGE_CODE,
-            ROMANIAN_LANGUAGE_CODE,
-            SLOVAK_LANGUAGE_CODE,
-            SLOVENIAN_LANGUAGE_CODE,
-            SPANISH_LANGUAGE_CODE,
-            SWEDISH_LANGUAGE_CODE,
-            RUSSIAN_LANGUAGE_CODE,
-            UKRAINIAN_LANGUAGE_CODE,
-        ),
+        language_codes=_PARAKEET_EUROPEAN_CODES,
         family="Parakeet TDT",
         description=(
             "NVIDIA's multilingual Parakeet converted to INT8 ONNX for fast macOS and Linux CPU "
@@ -1161,7 +1177,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         "Qwen3-ASR 0.6B INT8",
         _megabytes("987"),
         "30 languages + Chinese dialects",
-        "Accurate multilingual · punctuation",
+        ACCURATE_MULTILINGUAL_QUALITY,
         6,
         huggingface_repo="csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
         # This family reads a Hugging Face tokenizer directory rather than a `tokens.txt`,
@@ -1265,6 +1281,137 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         license_name=APACHE_LICENSE,
         supports_streaming=True,
     ),
+    _sherpa_onnx(
+        "parakeet-ultra-0.6b-int8",
+        "Parakeet Ultra 0.6B INT8",
+        PARAKEET_ULTRA_SIZE_BYTES,
+        "25 European languages",
+        ACCURATE_MULTILINGUAL_QUALITY,
+        4,
+        huggingface_repo="csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+        required_files=INT8_TRANSDUCER_FILES,
+        model_type=NEMO_TRANSDUCER_TYPE,
+        language_codes=_PARAKEET_EUROPEAN_CODES,
+        family="Parakeet Ultra",
+        description=(
+            "Moondream's post-training of NVIDIA's Parakeet TDT 0.6B v3, with the same size, "
+            "speed class and languages. Moondream reports lower error rates than v3 on all of "
+            "its benchmarks, most clearly outside English and in background noise."
+        ),
+        license_name=CC_BY_LICENSE,
+    ),
+    _sherpa_onnx(
+        "haas-ja-v1-int8",
+        "Haas Japanese v1.0 INT8",
+        HAAS_JA_SIZE_BYTES,
+        "Japanese only",
+        "Accurate Japanese · punctuation",
+        4,
+        huggingface_repo="csukuangfj/sherpa-onnx-nemo-haas-ja-v1.0-int8",
+        required_files=INT8_TRANSDUCER_FILES,
+        model_type=NEMO_TRANSDUCER_TYPE,
+        language_codes=(JAPANESE_LANGUAGE_CODE,),
+        family="Haas",
+        description=(
+            "Third Intelligence's Japanese transducer, built on the Parakeet TDT design and "
+            "converted to INT8 ONNX. Transcribes Japanese only."
+        ),
+        license_name=APACHE_LICENSE,
+    ),
+    _sherpa_onnx(
+        "gigaam-v4-rnnt-ru-en-int8",
+        "GigaAM v4 RNNT Russian + English",
+        GIGAAM_V4_SIZE_BYTES,
+        "Russian, English",
+        "Accurate Russian · punctuation",
+        2,
+        huggingface_repo="csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28",
+        required_files=(ENCODER_INT8_FILE, "decoder.onnx", "joiner.onnx", TOKENS_FILE),
+        model_type=NEMO_TRANSDUCER_TYPE,
+        language_codes=(RUSSIAN_LANGUAGE_CODE, ENGLISH_LANGUAGE_CODE),
+        family="GigaAM",
+        description=(
+            "The successor to GigaAM v3. Adds English to Russian and writes punctuation and "
+            "capitals itself; only its encoder is INT8-quantized."
+        ),
+        license_name=MIT_LICENSE,
+        detects_language_automatically=True,
+    ),
+    _sherpa_onnx(
+        "x-asr-zh-en-punct-int8",
+        "X-ASR Mandarin + English INT8",
+        X_ASR_SIZE_BYTES,
+        "Mandarin, English",
+        "Fast and accurate Mandarin · punctuation",
+        2,
+        huggingface_repo=(
+            "csukuangfj2/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03"
+        ),
+        required_files=(
+            "encoder-epoch-99-avg-1.int8.onnx",
+            "decoder-epoch-99-avg-1.onnx",
+            "joiner-epoch-99-avg-1.int8.onnx",
+            TOKENS_FILE,
+        ),
+        model_type=ZIPFORMER_TRANSDUCER_TYPE,
+        language_codes=(CHINESE_LANGUAGE_CODE, ENGLISH_LANGUAGE_CODE),
+        family="X-ASR",
+        description=(
+            "A compact Mandarin and English Zipformer from Shanghai Jiao Tong University and "
+            "partners. Handles both languages without being told which, with punctuation and "
+            "casing. This is the whole-file export, so it shows no partial results."
+        ),
+        license_name=APACHE_LICENSE,
+        detects_language_automatically=True,
+    ),
+    _sherpa_onnx(
+        "sensevoice-small-yue-int8",
+        "SenseVoice Small Cantonese INT8",
+        SENSEVOICE_CANTONESE_SIZE_BYTES,
+        "Cantonese, Mandarin, English, Japanese, Korean",
+        "Fast · tuned for Cantonese",
+        2,
+        huggingface_repo="csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09",
+        required_files=(SHERPA_MODEL_FILE, TOKENS_FILE),
+        model_type="sense_voice",
+        language_codes=(
+            CANTONESE_LANGUAGE_CODE,
+            CHINESE_LANGUAGE_CODE,
+            ENGLISH_LANGUAGE_CODE,
+            JAPANESE_LANGUAGE_CODE,
+            KOREAN_LANGUAGE_CODE,
+        ),
+        family="SenseVoice",
+        description=(
+            "SenseVoice Small fine-tuned on Cantonese by ASLP-lab for WenetSpeech-Yue. Choose it "
+            "when you mostly speak Cantonese; for the other four languages the original "
+            "SenseVoice Small is the safer pick."
+        ),
+        license_name=APACHE_LICENSE,
+        detects_language_automatically=True,
+    ),
+    _sherpa_onnx(
+        "nemotron-speech-streaming-en-0.6b-560ms-int8",
+        "Nemotron Speech Streaming English INT8",
+        NEMOTRON_ENGLISH_SIZE_BYTES,
+        ENGLISH_ONLY,
+        "Accurate English streaming · punctuation",
+        4,
+        huggingface_repo=(
+            "csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25"
+        ),
+        required_files=INT8_TRANSDUCER_FILES,
+        model_type=STREAMING_TRANSDUCER_TYPE,
+        language_codes=ENGLISH_CODES,
+        family="Nemotron Speech",
+        description=(
+            "NVIDIA's English cache-aware streaming RNNT with 560 ms chunks. Shows partial "
+            "results while you speak without re-encoding earlier audio, with punctuation and "
+            "capitals."
+        ),
+        license_name="NVIDIA Open Model License",
+        supports_streaming=True,
+    ),
     *(_indicconformer(code, script) for code, script in _INDICCONFORMER_LANGUAGES),
     _mlx_audio(
         "whisper-large-v3-turbo-4bit",
@@ -1343,7 +1490,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         "MLX Qwen3-ASR 0.6B 4-bit",
         _megabytes("713"),
         "30 languages + Chinese dialects",
-        "Accurate multilingual · punctuation",
+        ACCURATE_MULTILINGUAL_QUALITY,
         8,
         repository="mlx-community/Qwen3-ASR-0.6B-4bit",
         family="Qwen3-ASR / MLX",
@@ -1440,7 +1587,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         "Accurate · batch",
         4,
         huggingface_repo="csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
-        required_files=(ENCODER_INT8_FILE, DECODER_INT8_FILE, JOINER_INT8_FILE, TOKENS_FILE),
+        required_files=INT8_TRANSDUCER_FILES,
         family="Parakeet Unified",
         model_type=NEMO_TRANSDUCER_TYPE,
         description=(
@@ -1460,7 +1607,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
         LOW_LATENCY_HIGH_CPU_QUALITY,
         4,
         huggingface_repo="csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-streaming-560ms",
-        required_files=(ENCODER_INT8_FILE, DECODER_INT8_FILE, JOINER_INT8_FILE, TOKENS_FILE),
+        required_files=INT8_TRANSDUCER_FILES,
         family="Parakeet Unified",
         model_type=STREAMING_TRANSDUCER_TYPE,
         description=(

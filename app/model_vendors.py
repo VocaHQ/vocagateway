@@ -38,6 +38,9 @@ DATAOCEAN = "dataocean"
 SALUTE = "salute"
 K2FSA = "k2fsa"
 AI4BHARAT = "ai4bharat"
+MOONDREAM = "moondream"
+THIRD_INTELLIGENCE = "third-intelligence"
+SJTU = "sjtu"
 
 # Vendors whose mark is drawn from the CC0 icon set vendored in
 # app/templates/macros/vendor_marks.html. Every other vendor renders its
@@ -77,6 +80,9 @@ _VENDORS: tuple[Vendor, ...] = (
     Vendor(SALUTE, "SaluteDevices", "SD"),
     Vendor(K2FSA, "k2-fsa", "K2"),
     Vendor(AI4BHARAT, "AI4Bharat", "A4B"),
+    Vendor(MOONDREAM, "Moondream", "MD"),
+    Vendor(THIRD_INTELLIGENCE, "Third Intelligence", "3I"),
+    Vendor(SJTU, "Shanghai Jiao Tong University", "SJ"),
 )
 VENDORS: MappingProxyType[str, Vendor] = MappingProxyType(
     {vendor.slug: vendor for vendor in _VENDORS}
@@ -94,11 +100,15 @@ _FAMILY_VENDORS: MappingProxyType[str, str] = MappingProxyType(
         "Dolphin": DATAOCEAN,
         "GigaAM": SALUTE,
         "Granite Speech / MLX": IBM,
+        "Haas": THIRD_INTELLIGENCE,
         "IndicConformer": AI4BHARAT,
         "Moonshine": USEFUL_SENSORS,
         "Nemotron 3.5 ASR": NVIDIA,
+        "Nemotron Speech": NVIDIA,
         "Parakeet TDT": NVIDIA,
         "Parakeet TDT / MLX": NVIDIA,
+        # Moondream trained these weights, starting from NVIDIA's.
+        "Parakeet Ultra": MOONDREAM,
         "Parakeet Unified": NVIDIA,
         "Qwen3-ASR": QWEN,
         "Qwen3-ASR / MLX": QWEN,
@@ -107,6 +117,7 @@ _FAMILY_VENDORS: MappingProxyType[str, str] = MappingProxyType(
         "Whisper / CTranslate2": OPENAI,
         "Whisper / Hinglish": OPENAI,
         "Whisper / MLX": OPENAI,
+        "X-ASR": SJTU,
         "Zipformer": K2FSA,
     }
 )
