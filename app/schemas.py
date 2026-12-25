@@ -282,6 +282,8 @@ class AdminModelEntry(BaseModel):
     languages: str
     quality: str
     family: str
+    # Who trained the model, or None where nobody is credited (a custom file).
+    vendor: str | None = None
     description: str
     source: str
     source_url: str | None = None
@@ -314,6 +316,20 @@ class AdminModelEntry(BaseModel):
     # weights are still correct, so the card warns rather than hiding the button.
     runtime_requirement: str | None = None
     runtime_hint: str | None = None
+
+
+class PairingAddressRequest(BaseModel):
+    """An address to remember for pairing, as the operator typed it."""
+
+    model_config = ConfigDict(extra=FORBID_EXTRA_FIELDS)
+
+    url: str = Field(min_length=1, max_length=MAXIMUM_CUSTOM_MODEL_URL_LENGTH)
+    include_port: bool = True
+
+
+class PairingAddressResponse(BaseModel):
+    url: str
+    saved: list[str]
 
 
 class CustomDownloadRequest(BaseModel):

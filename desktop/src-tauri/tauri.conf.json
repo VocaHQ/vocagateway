@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VocaGateway",
+  "version": "../package.json",
+  "identifier": "com.vocahq.vocagateway.desktop",
+  "build": {
+    "frontendDist": "../status"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self'; style-src 'self'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis", "deb", "rpm"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Utility",
+    "publisher": "VocaHQ",
+    "homepage": "https://vocagateway.vocahq.com",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../../LICENSE",
+    "copyright": "© 2026 VocaHQ",
+    "shortDescription": "Private speech-to-text on your own computer",
+    "longDescription": "Runs speech-to-text models on this computer and serves them to your Voca apps. No account and no cloud.",
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "Entitlements.plist"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

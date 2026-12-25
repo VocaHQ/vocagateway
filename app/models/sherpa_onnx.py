@@ -20,6 +20,7 @@ MODEL_METADATA = ".vocagateway-model.json"
 STREAMING_MODEL_TYPE = catalog.STREAMING_TRANSDUCER_TYPE
 NEMO_TRANSDUCER_TYPE = catalog.NEMO_TRANSDUCER_TYPE
 COHERE_TRANSCRIBE_TYPE = catalog.COHERE_TRANSCRIBE_TYPE
+ZIPFORMER_TRANSDUCER_TYPE = catalog.ZIPFORMER_TRANSDUCER_TYPE
 TRANSCRIPTION_TIMEOUT_SECONDS = 180
 MAXIMUM_ERROR_MESSAGE_LENGTH = 240
 PCM_SAMPLE_SCALE = 32_768.0
@@ -174,7 +175,7 @@ class _SherpaRecognizerBuilder:
                 language=language,
                 provider=CPU_DEVICE,
             )
-        if mtype in {"dolphin_ctc", "qwen3_asr"}:
+        if mtype in {ZIPFORMER_TRANSDUCER_TYPE, "dolphin_ctc", "qwen3_asr"}:
             return self._build_other(sherpa, mtype)
         raise errors.EngineUnavailableError(f"Unsupported sherpa-onnx model type: {mtype}.")
 
@@ -210,8 +211,18 @@ class _SherpaRecognizerBuilder:
         )
 
     def _build_other(self, sherpa: Any, mtype: str) -> Any:
-        if self.root is None:
+        if self.root is None or self.model is None:
             return None
+        if mtype == ZIPFORMER_TRANSDUCER_TYPE:
+            encoder, decoder, joiner, _ = self.model.required_files
+            return sherpa.OfflineRecognizer.from_transducer(
+                encoder=str(self.root / encoder),
+                decoder=str(self.root / decoder),
+                joiner=str(self.root / joiner),
+                tokens=self.tokens,
+                num_threads=self.threads,
+                provider=CPU_DEVICE,
+            )
         if mtype == "dolphin_ctc":
             return sherpa.OfflineRecognizer.from_dolphin_ctc(
                 model=str(self.root / "model.int8.onnx"),
@@ -394,7 +405,7 @@ class SherpaOnnxEngine:
         self.supports_streaming: bool = (
             catalog_model is not None and catalog_model.model_type == STREAMING_MODEL_TYPE
         )
-        threads = system.inference_thread_count(cpu_threads)
+        threads = system.onnx_thread_count(cpu_threads)
         self._selected = _ResidentRecognizer(model_root, catalog_model, threads)
         # A buffered streaming export re-encodes its whole context window every
         # step, so transcribing a finished file through it costs many times what

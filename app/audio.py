@@ -4,6 +4,7 @@ import asyncio
 import math
 import os
 import signal
+import sys
 import wave
 from array import array
 from contextlib import suppress
@@ -27,6 +28,7 @@ DURATION_LIMIT_TOLERANCE_SECONDS = 0.25
 SILENCE_RMS_THRESHOLD = 20
 MAXIMUM_FFMPEG_ERROR_LENGTH = 160
 FFMPEG_REAP_SECONDS = 5
+WAV_SUFFIX = ".wav"
 MINIMUM_AUDIO_UPLOAD_BYTES = 128
 
 ALLOWED_AUDIO_TYPES: MappingProxyType[str, str] = MappingProxyType(
@@ -63,9 +65,11 @@ def _kill_process_group(process: asyncio.subprocess.Process) -> None:
     pid = process.pid
     if pid is None:
         return
-    with suppress(ProcessLookupError, PermissionError, OSError):
-        os.killpg(pid, signal.SIGKILL)
-        return
+    # Windows has no process groups to signal, so only the child itself is killed.
+    if sys.platform != "win32":
+        with suppress(ProcessLookupError, PermissionError, OSError):
+            os.killpg(pid, signal.SIGKILL)
+            return
     with suppress(ProcessLookupError):
         process.kill()
 
@@ -96,6 +100,8 @@ class FFmpegNormalizer:
 
     async def normalize(self, source: Path, destination: Path, maximum_seconds: int) -> Path:
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if await self._copied_without_ffmpeg(source, destination, maximum_seconds):
+            return destination
         process = await asyncio.create_subprocess_exec(
             self.ffmpeg_binary,
             "-nostdin",
@@ -139,6 +145,43 @@ class FFmpegNormalizer:
             raise
         return destination
 
+    async def _copied_without_ffmpeg(
+        self, source: Path, destination: Path, maximum_seconds: int
+    ) -> bool:
+        """Take a WAV that is already 16 kHz mono PCM as it is.
+
+        Starting FFmpeg costs more than everything else the gateway does around
+        a decode, and for this input it would only copy the samples.
+        """
+        if source.suffix.lower() != WAV_SUFFIX:
+            return False
+        copying = asyncio.ensure_future(
+            asyncio.to_thread(self._copy_normalized_wave, source, destination, maximum_seconds)
+        )
+        try:
+            return await asyncio.shield(copying)
+        except BaseException:
+            # A thread cannot be cancelled. Let it finish before removing its
+            # file, or it would write the recording back after the cleanup.
+            with suppress(Exception):
+                await copying
+            destination.unlink(missing_ok=True)
+            raise
+
+    def _copy_normalized_wave(self, source: Path, destination: Path, maximum_seconds: int) -> bool:
+        samples = _read_normalized_samples(source, maximum_seconds + 1)
+        if samples is None:
+            return False
+        # Written again rather than copied, so an engine only ever opens a header
+        # this process produced, exactly as it does after FFmpeg.
+        with wave.open(str(destination), "wb") as output:
+            output.setnchannels(MONO_CHANNEL_COUNT)
+            output.setsampwidth(PCM_SAMPLE_WIDTH_BYTES)
+            output.setframerate(NORMALIZED_SAMPLE_RATE_HZ)
+            output.writeframes(samples)
+        self._validate_wave(destination, maximum_seconds)
+        return True
+
     def _validate_wave(self, path: Path, maximum_seconds: int) -> None:
         try:
             with wave.open(str(path), "rb") as recording:
@@ -168,6 +211,27 @@ class FFmpegNormalizer:
             raise InvalidAudioError("Recording contains no audio frames.")
         if _root_mean_square(samples) < SILENCE_RMS_THRESHOLD:
             raise SilentAudioError("Recording appears to be silent.")
+
+
+def _read_normalized_samples(source: Path, maximum_seconds: int) -> bytes | None:
+    """PCM from a WAV already in the engine format, or None to leave it to FFmpeg.
+
+    Anything unusual, including a header that promises more audio than the file
+    holds, is FFmpeg's to judge, so its handling of damaged files is unchanged.
+    """
+    try:
+        with wave.open(str(source), "rb") as recording:
+            if (
+                recording.getsampwidth() != PCM_SAMPLE_WIDTH_BYTES
+                or recording.getnchannels() != MONO_CHANNEL_COUNT
+                or recording.getframerate() != NORMALIZED_SAMPLE_RATE_HZ
+            ):
+                return None
+            frames = min(recording.getnframes(), maximum_seconds * NORMALIZED_SAMPLE_RATE_HZ)
+            samples = recording.readframes(frames)
+    except (wave.Error, EOFError):
+        return None
+    return samples if len(samples) == frames * PCM_SAMPLE_WIDTH_BYTES else None
 
 
 def _root_mean_square(samples: array[int]) -> float:

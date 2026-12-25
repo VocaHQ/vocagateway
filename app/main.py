@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response, responses, staticfiles
 from starlette.datastructures import URL, MutableHeaders
+from starlette.status import HTTP_400_BAD_REQUEST
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import (
@@ -41,6 +42,12 @@ from app.routes import (
 )
 
 WEBUI_DIR = Path(__file__).parent / "webui"
+# The Next.js interface, once `just ui` or the image build has put it there. A
+# checkout without Node has no such directory and serves the classic interface.
+WEBUI_DIST_DIR = WEBUI_DIR / "dist"
+CLASSIC_PATH = "/classic"
+# Next.js puts a content hash in these names, so a changed file is a new URL.
+HASHED_ASSETS_PREFIX = "/assets/dist/_next/static/"
 SECURITY_CSP = (
     "default-src 'self'; script-src 'self'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -169,6 +176,7 @@ class _AppBuilder:
         for router in ROUTERS:
             app.include_router(router)
         app.add_api_route("/", _render_page, methods=["GET"], include_in_schema=False)
+        app.add_api_route(CLASSIC_PATH, _render_page, methods=["GET"], include_in_schema=False)
         if WEBUI_DIR.is_dir():
             app.mount("/assets", staticfiles.StaticFiles(directory=WEBUI_DIR), name="webui-assets")
         if ctx.settings.debug:
@@ -269,7 +277,12 @@ class _HeaderedSend:
 
     async def __call__(self, message: Message) -> None:
         if message["type"] == "http.response.start":
-            _set_security_headers(MutableHeaders(scope=message), self._path)
+            headers = MutableHeaders(scope=message)
+            _set_security_headers(headers, self._path)
+            # Only a file that exists: a cached 404 would outlive the mistake.
+            found = message["status"] < HTTP_400_BAD_REQUEST
+            if found and self._path.startswith(HASHED_ASSETS_PREFIX):
+                headers["Cache-Control"] = "public, max-age=31536000, immutable"
         await self._send(message)
 
 
@@ -279,7 +292,7 @@ def _set_security_headers(headers: MutableHeaders, path: str) -> None:
     headers["Referrer-Policy"] = "no-referrer"
     headers["Permissions-Policy"] = "microphone=(self)"
     headers["Content-Security-Policy"] = SECURITY_CSP
-    if path == "/" or path.startswith(("/ui/", "/v1/")):
+    if path in {"/", CLASSIC_PATH} or path.startswith(("/ui/", "/v1/")):
         headers["Cache-Control"] = "no-store"
     elif path.startswith("/assets/"):
         headers["Cache-Control"] = "no-cache"
@@ -303,4 +316,7 @@ async def _render_page(request: Request) -> Response:
         return responses.HTMLResponse(
             templating.render("docs/swagger.html", title=request.app.title)
         )
+    modern = WEBUI_DIST_DIR / "index.html"
+    if request.url.path != CLASSIC_PATH and modern.is_file():
+        return responses.FileResponse(modern)
     return responses.FileResponse(WEBUI_DIR / "index.html")

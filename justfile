@@ -24,6 +24,19 @@ _default:
 install:
     uv sync --all-groups --all-extras
 
+# Build the web interface into app/webui/dist (needs Node.js 22.18 or newer)
+[group('dev')]
+ui:
+    npm --prefix ui ci
+    npm --prefix ui run build
+
+# Type-check and test the web interface
+[group('dev')]
+ui-check:
+    npm --prefix ui run build
+    npm --prefix ui run typecheck
+    npm --prefix ui test
+
 # Serve the landing page at http://127.0.0.1:4173/
 [group('dev')]
 site:
@@ -78,6 +91,21 @@ compose:
       docker compose config --quiet
     VOCAGATEWAY_TOKEN=test-token-with-at-least-thirty-two-characters \
       docker compose -f compose.prod.yaml config --quiet
+
+# Build the gateway process that the desktop app bundles
+[group('desktop')]
+desktop-server:
+    npm --prefix desktop run server
+
+# Run the desktop app from source (needs `just desktop-server` once)
+[group('desktop')]
+desktop-dev:
+    npm --prefix desktop run dev
+
+# Build desktop installers for this operating system
+[group('desktop')]
+desktop-build: desktop-server
+    npm --prefix desktop run build
 
 # Start the gateway on http://127.0.0.1:8765/
 [group('run')]

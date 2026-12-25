@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import os
 import platform
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 MACOS = "macOS"
 APPLE_SILICON = "Apple silicon"
@@ -28,6 +31,14 @@ MAXIMUM_INFERENCE_THREADS = 8
 # reported topology claiming fewer cores than that is not believable and is
 # treated as a floor rather than a count. See `_linux_physical_cpus`.
 MAXIMUM_THREADS_PER_CORE = 2
+# ONNX Runtime on a Cortex-A76 board (Raspberry Pi 5) saturates the shared memory
+# bus before it runs out of cores. Measured on a 4-core Pi 5 with interleaved
+# runs: Zipformer 20M took 699 ms on two threads and 1437 ms on four; Canary 180M
+# took 1259 ms and 1452 ms. Identified by CPU part because that survives inside a
+# container, and because server Arm cores (Neoverse) report different parts and
+# have the bandwidth to use every core.
+CORTEX_A76_CPU_PART = "0xd0b"
+CORTEX_A76_ONNX_THREADS = 2
 
 # Engines that cannot run on every host, and the requirement the WebUI shows.
 # The desktop-app adapters are the strictest: Handy ships for macOS, and VocaMac
@@ -153,6 +164,10 @@ class _EngineHost:
         return f"device {device_id}" if device_id else fallback
 
 
+def _windows_kernel() -> Any:
+    return ctypes.windll.kernel32  # type: ignore[attr-defined]
+
+
 class _SysProbe:
     @classmethod
     def resolve_binary(cls, binary: str) -> str | None:
@@ -192,6 +207,8 @@ class _SysProbe:
             if raw.isdigit():
                 return round(int(raw) / GIBIBYTE, 1)
             return 0
+        if sys.platform == "win32":
+            return cls._windows_ram_gb()
         return cls._linux_ram_gb()
 
     @classmethod
@@ -214,6 +231,16 @@ class _SysProbe:
         except OSError:
             return False
         return any(marker in cgroup for marker in ("docker", "containerd", "kubepods", "podman"))
+
+    @classmethod
+    def _windows_ram_gb(cls) -> float:
+        # MEMORYSTATUSEX, 64 bytes: its own size and the load share the first
+        # eight, and the total physical memory is the next eight.
+        status = (ctypes.c_ulonglong * 8)()
+        status[0] = ctypes.sizeof(status)
+        if not _windows_kernel().GlobalMemoryStatusEx(ctypes.byref(status)):
+            return 0
+        return round(status[1] / GIBIBYTE, 1)
 
     @classmethod
     def _linux_ram_gb(cls) -> float:
@@ -251,6 +278,14 @@ class _CpuSets:
         return max(1, min(cores, MAXIMUM_INFERENCE_THREADS))
 
     @classmethod
+    def onnx_threads(cls, configured: int = 0) -> int:
+        """Threads for ONNX Runtime, which some boards cannot feed on every core."""
+        threads = cls.inference_threads(configured)
+        if configured > 0 or not cls._all_cores_are_cortex_a76():
+            return threads
+        return min(threads, CORTEX_A76_ONNX_THREADS)
+
+    @classmethod
     def physical_cpu_count(cls, logical_cpus: int) -> int:
         """Physical cores, preferring performance cores on Apple silicon."""
         if platform.system() == "Darwin":
@@ -263,6 +298,15 @@ class _CpuSets:
         cls._append_quota(limits)
         cls._append_cpuset(limits)
         return round(min(limits), 2)
+
+    @classmethod
+    def _all_cores_are_cortex_a76(cls) -> bool:
+        parts = {
+            line.partition(KEY_VALUE_SEPARATOR)[2].strip().lower()
+            for line in _HostDetector._linux_cpuinfo().splitlines()
+            if line.lower().startswith("cpu part")
+        }
+        return parts == {CORTEX_A76_CPU_PART}
 
     @classmethod
     def _darwin_physical_cpus(cls, logical_cpus: int) -> int:
@@ -592,6 +636,7 @@ class _HostDetector:
 
 detect_system = _HostDetector.detect
 inference_thread_count = _CpuSets.inference_threads
+onnx_thread_count = _CpuSets.onnx_threads
 engine_requirement = _EngineHost.requirement
 engine_runs_on = _EngineHost.runs_on
 engine_runs_here = _EngineHost.runs_here

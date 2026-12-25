@@ -1013,3 +1013,19 @@ def test_cohere_is_flagged_as_needing_an_explicit_language() -> None:
 def test_only_models_that_reject_auto_are_flagged() -> None:
     flagged = {entry.id for entry in DEFAULT_CATALOG if entry.requires_explicit_language}
     assert flagged == {"sherpa-onnx:cohere-transcribe-14-lang-int8"}
+
+
+def test_a_whole_file_zipformer_is_not_loaded_as_a_nemo_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = next(entry for entry in DEFAULT_CATALOG if entry.key == "x-asr-zh-en-punct-int8")
+    root = _model_root(tmp_path, model)
+    calls = []
+    _fake_recognizer_module("from_transducer", calls, monkeypatch)
+
+    engine = SherpaOnnxEngine(root, model)
+    engine._selected.builder.build()
+
+    assert "model_type" not in calls[0]
+    assert calls[0]["decoder"] == str(root / "decoder-epoch-99-avg-1.onnx")
+    assert not engine.supports_streaming

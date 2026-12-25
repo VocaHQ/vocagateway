@@ -13,11 +13,13 @@ from app.pairing import (
     qr_svg_for_payload,
 )
 from app.pairing_view import (
+    PairingPresenter,
     forget_pairing_url,
     pairing_html,
     resolve_pairing_token,
     resolve_pairing_url,
 )
+from app.schemas import PairingAddressRequest, PairingAddressResponse
 
 router = APIRouter(dependencies=[Depends(require_token)])
 OptionalUrlQuery = Annotated[str | None, Query()]
@@ -53,7 +55,24 @@ async def get_pairing(
         "url": decoded.url,
         "payload": payload,
         "candidates": discover_gateway_base_urls(ctx.settings.port),
+        "saved": ctx.pairing_config.pairing_urls,
     }
+
+
+@router.post("/v1/admin/pairing/addresses", response_model=PairingAddressResponse)
+async def save_pairing_address(
+    body: PairingAddressRequest, ctx: GatewayContextDependency
+) -> PairingAddressResponse:
+    selected = PairingPresenter(ctx).remember_url(body.url, include_port=body.include_port)
+    return PairingAddressResponse(url=selected, saved=ctx.pairing_config.pairing_urls)
+
+
+@router.delete("/v1/admin/pairing/addresses", response_model=PairingAddressResponse)
+async def delete_pairing_address(
+    url: PairingUrlQuery, ctx: GatewayContextDependency
+) -> PairingAddressResponse:
+    removed = forget_pairing_url(ctx, url)
+    return PairingAddressResponse(url=removed, saved=ctx.pairing_config.pairing_urls)
 
 
 @router.get("/v1/admin/pairing/qr.svg", response_class=Response)
@@ -115,4 +134,5 @@ async def ui_rotate_pairing_token(
 
 @router.delete("/ui/partials/pairing", response_class=HTMLResponse)
 async def ui_forget_pairing(url: PairingUrlQuery, ctx: GatewayContextDependency) -> HTMLResponse:
-    return HTMLResponse(forget_pairing_url(ctx, url))
+    forget_pairing_url(ctx, url)
+    return HTMLResponse(pairing_html(ctx))

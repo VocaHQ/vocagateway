@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'ui/**'
       - 'tests/**'
+      - 'desktop/**'
       - 'scripts/**'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -17,7 +19,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'app/**'
+      - 'ui/**'
       - 'tests/**'
+      - 'desktop/**'
       - 'scripts/**'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -36,6 +40,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Its own job: a new advisory in a dependency says nothing about the change
+  # under review, and must not keep lint and tests from running on it.
+  audit:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - run: uv audit
+      - name: Audit the web interface
+        if: ${{ !cancelled() }}
+        run: npm --prefix ui audit --audit-level=high
+  ui:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      # The build generates the Next.js types that the type check reads.
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
   quality:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -50,7 +88,6 @@ jobs:
       # tests/test_audio.py shells out to FFmpeg against real audio.
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: uv sync --locked --all-groups
-      - run: uv audit
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       # Enforce WPS rules across the application package and tests.

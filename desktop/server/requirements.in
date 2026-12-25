@@ -1,0 +1,6 @@
+# Build tools for the packaged server. Not gateway dependencies, so they stay
+# out of pyproject.toml. After editing, regenerate the hashed lock:
+#   uv pip compile --universal --generate-hashes --python-version 3.12 \
+#     desktop/server/requirements.in -o desktop/server/requirements.txt
+imageio-ffmpeg==0.8.2
+pyinstaller==6.22.3

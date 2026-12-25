@@ -204,3 +204,100 @@ def test_both_rms_paths_agree_exactly(sample_count: int, monkeypatch: pytest.Mon
 
     monkeypatch.setattr(builtins, "__import__", without_numpy)
     assert _root_mean_square(samples) == pytest.approx(expected)
+
+
+def _write_wave(
+    path: Path, *, seconds: float = 1, rate: int = NORMALIZED_SAMPLE_RATE_HZ, channels: int = 1
+) -> bytes:
+    samples = array(
+        "h",
+        (
+            int(TONE_AMPLITUDE * math.sin(2 * math.pi * TONE_FREQUENCY_HZ * index / rate))
+            for index in range(int(seconds * rate) * channels)
+        ),
+    ).tobytes()
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(channels)
+        output.setsampwidth(2)
+        output.setframerate(rate)
+        output.writeframes(samples)
+    return samples
+
+
+async def test_a_normalized_wav_does_not_start_ffmpeg(tmp_path: Path) -> None:
+    source = tmp_path / "source.wav"
+    samples = _write_wave(source)
+
+    copied = await FFmpegNormalizer("/nonexistent/ffmpeg").normalize(
+        source, tmp_path / "normalized.wav", MAXIMUM_RECORDING_DURATION_SECONDS
+    )
+
+    with wave.open(str(copied), "rb") as normalized:
+        assert normalized.getframerate() == NORMALIZED_SAMPLE_RATE_HZ
+        assert normalized.readframes(normalized.getnframes()) == samples
+
+
+@pytest.mark.parametrize(("rate", "channels"), [(48_000, 1), (NORMALIZED_SAMPLE_RATE_HZ, 2)])
+async def test_any_other_wav_still_goes_through_ffmpeg(
+    rate: int, channels: int, tmp_path: Path
+) -> None:
+    source = tmp_path / "source.wav"
+    _write_wave(source, rate=rate, channels=channels)
+
+    converted = await FFmpegNormalizer().normalize(
+        source, tmp_path / "normalized.wav", MAXIMUM_RECORDING_DURATION_SECONDS
+    )
+
+    with wave.open(str(converted), "rb") as normalized:
+        assert normalized.getframerate() == NORMALIZED_SAMPLE_RATE_HZ
+        assert normalized.getnchannels() == 1
+
+
+async def test_a_truncated_wav_is_left_for_ffmpeg_to_judge(tmp_path: Path) -> None:
+    source = tmp_path / "source.wav"
+    _write_wave(source)
+    source.write_bytes(source.read_bytes()[:-1_000])
+
+    with pytest.raises(FileNotFoundError):
+        await FFmpegNormalizer("/nonexistent/ffmpeg").normalize(
+            source, tmp_path / "normalized.wav", MAXIMUM_RECORDING_DURATION_SECONDS
+        )
+
+
+@pytest.mark.parametrize("seconds", [0.1, 2], ids=["too-short", "too-long"])
+async def test_a_normalized_wav_still_obeys_the_duration_limits(
+    seconds: float, tmp_path: Path
+) -> None:
+    source = tmp_path / "source.wav"
+    destination = tmp_path / "normalized.wav"
+    _write_wave(source, seconds=seconds)
+
+    with pytest.raises(InvalidAudioError):
+        await FFmpegNormalizer("/nonexistent/ffmpeg").normalize(source, destination, 1)
+
+    assert not destination.exists()
+
+
+async def test_a_cancelled_copy_leaves_no_recording_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.wav"
+    destination = tmp_path / "normalized.wav"
+    _write_wave(source)
+    normalizer = FFmpegNormalizer("/nonexistent/ffmpeg")
+    copy = normalizer._copy_normalized_wave
+
+    def slow_copy(*arguments: object) -> bool:
+        time.sleep(ABANDON_AFTER_SECONDS * 2)
+        return copy(*arguments)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(normalizer, "_copy_normalized_wave", slow_copy)
+    normalize = asyncio.create_task(
+        normalizer.normalize(source, destination, MAXIMUM_RECORDING_DURATION_SECONDS)
+    )
+    await asyncio.sleep(ABANDON_AFTER_SECONDS)
+    normalize.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await normalize
+
+    assert not destination.exists()

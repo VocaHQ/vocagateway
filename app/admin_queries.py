@@ -5,7 +5,7 @@ from importlib import util as importlib_util
 from types import MappingProxyType
 from typing import Any, cast
 
-from app import model_ratings, schemas
+from app import model_ratings, model_vendors, schemas
 from app.build_info import current_commit
 from app.catalog import catalog_source_url, language_names, recommended_ids
 from app.cleanup import catalog as cleanup_catalog
@@ -346,6 +346,7 @@ class _ModelEntryHelper:
             languages=model.languages,
             quality=model.quality,
             family=model.family,
+            vendor=model_vendors.vendor_name(model.family),
             description=model.description,
             source=model.source,
             source_url=catalog_source_url(model),

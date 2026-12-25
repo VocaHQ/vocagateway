@@ -49,10 +49,12 @@ Rules:
 | `app/catalog.py` / `app/model_pins.json` | Downloadable models and SHA-256 pins |
 | `app/model_vendors.py` | Which organisation published each model family, for the badge on its card. Hand-mapped: the download URL names the converter, not the lab. Tests hold it to the catalog |
 | `app/fragments/` | HTMX HTML partials |
-| `app/webui/` | Authenticated admin UI (static assets) |
+| `ui/` | Authenticated admin UI: Next.js, exported to `app/webui/dist/` (git-ignored) by `just ui` |
+| `app/webui/` | Static assets, and the classic HTMX admin UI (`/classic`, and `/` when `dist/` is absent) |
 | `tests/` | pytest (`asyncio_mode = auto`) |
 | `docs/` | Operator docs; `models.md` is generated |
 | `web/` | Public landing page, not the admin UI |
+| `desktop/` | Desktop app: Tauri shell (`src-tauri/`) and screens (`ui/`) around a PyInstaller build of `app/` (`server/`). See [docs/desktop.md](docs/desktop.md) |
 | `scripts/` | LaunchAgent/systemd installers, pin harvest, model-doc generator |
 | `compose.yaml` | Container deploy built from this checkout; `.env` is the Compose token source |
 | `compose.prod.yaml` | The same deployment pulling a published image, once a release has pushed one. Self-contained, so it can be downloaded on its own; `tests/test_compose_files.py` keeps it from drifting |
@@ -72,6 +74,8 @@ which the container builds for itself).
 | `just format` | ruff format + ruff check `--fix` |
 | `just type-check` | `uv run python -m mypy` (package `app`, strict) |
 | `just unit` | `pytest -n auto` |
+| `just ui` | Build the Next.js admin UI into `app/webui/dist` (Node.js 22.18+) |
+| `just ui-check` | Build, type-check and test `ui/` |
 | `just package` | `uv sync --locked --check`, `uv pip check`, `uv audit` |
 | `just compose` | `docker compose config` with a dummy ≥32-char token |
 | `just test` | lint + type-check + package + unit + compose (needs Docker) |
@@ -79,7 +83,8 @@ which the container builds for itself).
 | `just site` | landing page at `http://127.0.0.1:4173/` |
 
 Also: `just run-local` (loopback bind), `just token` / `just status` / `just diag`,
-`just up` / `just down` / `just image`, `just site-check` (`node --test web/tests/site.test.mjs`).
+`just up` / `just down` / `just image`,
+`just desktop-server` / `just desktop-dev` / `just desktop-build`, `just site-check` (`node --test web/tests/site.test.mjs`).
 Do not `docker compose down --volumes` unless deleting models, config, and sessions is intentional.
 
 Primary CLIs: `vocagateway`, `vocagateway-token`, `vocagateway-status`,
@@ -141,7 +146,10 @@ CPU service and the `cuda` / `vulkan` profile services share the same port and
 
 ## WebUI vs `web/`
 
-- **`app/webui/`** — authenticated HTMX admin at `/` (`/ui/…`, `/assets`). Token,
+- **`ui/`** — authenticated Next.js admin at `/`, a static export using only the
+  `/v1/` JSON API. The CSP allows no inline scripts, so `ui/scripts/publish.mjs`
+  moves the ones Next.js emits into files. Do not loosen the CSP instead.
+- **`app/webui/`** — the classic HTMX admin at `/classic` (`/ui/…`, `/assets`). Token,
   models, pairing QR, mic benchmark, redacted diagnostics, device tokens.
 - **`web/`** — static landing at [vocagateway.vocahq.com](https://vocagateway.vocahq.com/).
   No bundler. GitHub Pages from `web/` on `main` (`.github/workflows/deploy-pages.yml`).
@@ -170,11 +178,13 @@ behind a reverse proxy at a **domain root**, not a subpath.
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `quality.yml` | `app/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config |
-| `container.yml` | `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU/CUDA/Vulkan matrix (representative CUDA architecture), CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
+| `quality.yml` | `app/`, `ui/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config; separate jobs build, type-check and test `ui/`, and audit both lockfiles |
+| `container.yml` | `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU image, CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
+| `container-gpu.yml` | `Dockerfile`, `.dockerignore`, workflow + weekly | `docker buildx` CUDA (one representative architecture) and Vulkan images, build only |
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |
 | `deploy-pages.yml` | `web/**` on `main` | GitHub Pages |
+| `desktop.yml` | `desktop/`, `app/`, `pyproject.toml`, `uv.lock` | Packaged server with self-test, shell lint and tests, unsigned installers for macOS, Windows and Linux |
 
 Docs-only / `AGENTS.md` PRs skip quality and container jobs. That is expected.
 

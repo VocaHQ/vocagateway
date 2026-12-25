@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>VocaGateway</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <img src="logo.svg" width="64" height="64" alt="" />
+    <div aria-live="polite">
+      <h1 id="title">Starting VocaGateway</h1>
+      <p id="detail">The first start can take a minute.</p>
+    </div>
+    <progress id="progress" aria-label="Starting"></progress>
+    <div id="actions" hidden>
+      <button id="free-port" class="primary" type="button" hidden>Use another port</button>
+      <button id="retry" type="button">Try again</button>
+      <button id="logs" type="button">Show log</button>
+      <button id="quit" type="button">Quit</button>
+    </div>
+  </main>
+  <script src="status.js"></script>
+</body>
+</html>
