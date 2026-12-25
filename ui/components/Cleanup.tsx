@@ -140,8 +140,8 @@ function CleanupRow({ model, reload }: { model: CleanupModel; reload: () => Prom
           <button type="button" className="primary" disabled={busy} onClick={() => act(() => api("/v1/admin/cleanup", "PUT", { model_id: model.id }), `Now using ${model.label}.`)}>Use</button>
         )}
         {model.state === "installed" && (
-          <button type="button" className="quiet" disabled={busy} onClick={() => {
-            if (confirm(`Delete ${model.label} from this machine?`)) void act(() => api(base, "DELETE"), `${model.label} deleted.`);
+          <button type="button" className="quiet" disabled={busy} onClick={async () => {
+            if (await confirm(`Delete ${model.label} from this machine?`)) void act(() => api(base, "DELETE"), `${model.label} deleted.`);
           }}>Delete</button>
         )}
       </div>

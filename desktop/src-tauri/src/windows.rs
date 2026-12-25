@@ -29,8 +29,14 @@ const SIZE: (f64, f64) = (1080.0, 760.0);
 const SMALLEST: (f64, f64) = (640.0, 480.0);
 /// A page that takes longer than this is shown anyway, half loaded.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(5);
-/// What the main page may ask of the shell. The admin window gets nothing.
-const MAIN_PERMISSIONS: [&str; 20] = [
+/// The dialog plugin replaces `confirm()` in every window with a call to this, so
+/// without it no page could ask before deleting something.
+const ASK: &str = "dialog:allow-message";
+/// All the admin window may ask of the shell.
+const ADMIN_PERMISSIONS: [&str; 1] = [ASK];
+/// What the main page may ask of the shell.
+const MAIN_PERMISSIONS: [&str; 21] = [
+    ASK,
     "allow-app-state",
     "allow-server-status",
     "allow-restart-server",
@@ -109,7 +115,8 @@ pub fn show_admin(app: &AppHandle) {
         };
         let result = match app.get_webview_window(ADMIN) {
             Some(window) => focus(&window),
-            None => open_page(&app, &session, ADMIN, "", None),
+            None => allow_page(&app, &session, ADMIN, &ADMIN_PERMISSIONS)
+                .and_then(|()| open_page(&app, &session, ADMIN, "", None)),
         };
         if let Err(error) = result {
             eprintln!("could not open the admin window: {error}");
@@ -121,23 +128,28 @@ fn open_main(app: &AppHandle, session: &Session) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN) {
         return focus(&window);
     }
-    allow_main_page(app, session)?;
+    allow_page(app, session, MAIN, &MAIN_PERMISSIONS)?;
     let view =
         std::mem::take(&mut *NEXT_VIEW.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
     open_page(app, session, MAIN, &format!("{APP_PATH}#{view}"), app.get_webview_window(STATUS))?;
     close(app, STATUS)
 }
 
-/// Lets the main window call the shell. Tauri tells pages apart by origin only,
-/// so what keeps the gateway's other pages out is that this window cannot open
-/// them: see `stays_inside`.
-fn allow_main_page(app: &AppHandle, session: &Session) -> tauri::Result<()> {
-    let capability = CapabilityBuilder::new(format!("main-{}", session.url))
+/// Lets a window call the shell. Tauri tells pages apart by origin only, so what
+/// keeps the gateway's other pages from the main window's permissions is that it
+/// cannot open them: see `stays_inside`.
+fn allow_page(
+    app: &AppHandle,
+    session: &Session,
+    label: &str,
+    permissions: &[&str],
+) -> tauri::Result<()> {
+    let capability = CapabilityBuilder::new(format!("{label}-{}", session.url))
         .local(false)
         .remote(session.url.clone())
-        .window(MAIN);
+        .window(label);
     app.add_capability(
-        MAIN_PERMISSIONS.iter().fold(capability, |all, permission| all.permission(*permission)),
+        permissions.iter().fold(capability, |all, permission| all.permission(*permission)),
     )
 }
 
@@ -247,12 +259,18 @@ fn close(app: &AppHandle, label: &str) -> tauri::Result<()> {
 }
 
 pub fn open_in_browser(app: &AppHandle, url: &Url) {
-    if !matches!(url.scheme(), "http" | "https") {
+    if !opens_outside(url) {
         return;
     }
     if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
         eprintln!("could not open the browser: {error}");
     }
+}
+
+/// Whether a link may be handed to the system. Any other scheme could start a
+/// program or open a local file.
+fn opens_outside(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto")
 }
 
 /// Puts the token where the web UI (ui/lib/api.ts, app/webui/app.js) and the app's
@@ -277,6 +295,15 @@ mod tests {
         assert!(!stays_inside(&main, &url("http://127.0.0.1:8765/desktop/../docs")));
         assert!(!stays_inside(&main, &url("http://127.0.0.1:9000/desktop/")));
         assert!(!stays_inside(&main, &url("https://example.com/desktop/")));
+    }
+
+    #[test]
+    fn only_web_and_mail_links_leave_the_app() {
+        let opens = |text: &str| opens_outside(&text.parse().expect("url"));
+        assert!(opens("https://example.com/"));
+        assert!(opens("mailto:someone@example.com"));
+        assert!(!opens("file:///etc/passwd"));
+        assert!(!opens("javascript:alert(1)"));
     }
 
     #[test]

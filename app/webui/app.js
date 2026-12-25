@@ -627,6 +627,14 @@
     }
   });
 
+  // htmx reads the answer of hx-confirm at once, but in the desktop app
+  // confirm() returns a promise, which would always count as yes.
+  document.body.addEventListener("htmx:confirm", async (event) => {
+    if (!event.detail.question) return;
+    event.preventDefault();
+    if (await confirm(event.detail.question)) event.detail.issueRequest(true);
+  });
+
   // Backdrop click: a dialog element fills the viewport, so a click landing on
   // it rather than on the panel inside means "outside".
   document.addEventListener("click", (event) => {
