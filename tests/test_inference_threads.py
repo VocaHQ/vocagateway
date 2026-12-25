@@ -120,3 +120,52 @@ def test_a_processor_block_without_a_package_does_not_inherit_the_previous_one()
     mixed = "processor\t: 0\nphysical id\t: 0\ncore id\t\t: 0\nprocessor\t: 1\ncore id\t\t: 0\n"
 
     assert system._CpuSets._cpuinfo_cores(mixed) == {("0", "0"), ("", "0")}
+
+
+CPUINFO_RASPBERRY_PI = "".join(
+    f"processor\t: {index}\nCPU implementer\t: 0x41\nCPU part\t: 0xd0b\n\n" for index in range(4)
+)
+
+
+def _host(monkeypatch: pytest.MonkeyPatch, cpuinfo: str) -> None:
+    monkeypatch.setattr(system._CpuSets, "inference_threads", classmethod(lambda cls, _: 4))
+    monkeypatch.setattr(
+        system.Path,
+        "read_text",
+        lambda self, **keywords: cpuinfo,  # noqa: ARG005
+    )
+
+
+def test_onnx_leaves_cores_idle_on_a_board_short_of_memory_bandwidth(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _host(monkeypatch, CPUINFO_RASPBERRY_PI)
+
+    assert system.onnx_thread_count() == system.CORTEX_A76_ONNX_THREADS
+
+
+@pytest.mark.parametrize(
+    "cpuinfo",
+    [
+        CPUINFO_TWO_CORES_FOUR_THREADS,
+        "CPU part\t: 0xd40\n",
+        "CPU part\t: 0xd0b\nCPU part\t: 0xd05\n",
+    ],
+    ids=["x86", "neoverse", "mixed-cores"],
+)
+def test_onnx_uses_the_shared_policy_on_every_other_cpu(
+    cpuinfo: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _host(monkeypatch, cpuinfo)
+
+    assert system.onnx_thread_count() == 4
+
+
+def test_an_operator_can_still_give_onnx_every_core(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        system.Path,
+        "read_text",
+        lambda self, **keywords: CPUINFO_RASPBERRY_PI,  # noqa: ARG005
+    )
+
+    assert system.onnx_thread_count(4) == 4

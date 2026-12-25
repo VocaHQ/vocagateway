@@ -394,7 +394,7 @@ class SherpaOnnxEngine:
         self.supports_streaming: bool = (
             catalog_model is not None and catalog_model.model_type == STREAMING_MODEL_TYPE
         )
-        threads = system.inference_thread_count(cpu_threads)
+        threads = system.onnx_thread_count(cpu_threads)
         self._selected = _ResidentRecognizer(model_root, catalog_model, threads)
         # A buffered streaming export re-encodes its whole context window every
         # step, so transcribing a finished file through it costs many times what
