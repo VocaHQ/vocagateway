@@ -49,7 +49,8 @@ Rules:
 | `app/catalog.py` / `app/model_pins.json` | Downloadable models and SHA-256 pins |
 | `app/model_vendors.py` | Which organisation published each model family, for the badge on its card. Hand-mapped: the download URL names the converter, not the lab. Tests hold it to the catalog |
 | `app/fragments/` | HTMX HTML partials |
-| `app/webui/` | Authenticated admin UI (static assets) |
+| `ui/` | Authenticated admin UI: Next.js, exported to `app/webui/dist/` (git-ignored) by `just ui` |
+| `app/webui/` | Static assets, and the classic HTMX admin UI (`/classic`, and `/` when `dist/` is absent) |
 | `tests/` | pytest (`asyncio_mode = auto`) |
 | `docs/` | Operator docs; `models.md` is generated |
 | `web/` | Public landing page, not the admin UI |
@@ -72,6 +73,8 @@ which the container builds for itself).
 | `just format` | ruff format + ruff check `--fix` |
 | `just type-check` | `uv run python -m mypy` (package `app`, strict) |
 | `just unit` | `pytest -n auto` |
+| `just ui` | Build the Next.js admin UI into `app/webui/dist` (Node.js 22.18+) |
+| `just ui-check` | Build, type-check and test `ui/` |
 | `just package` | `uv sync --locked --check`, `uv pip check`, `uv audit` |
 | `just compose` | `docker compose config` with a dummy ≥32-char token |
 | `just test` | lint + type-check + package + unit + compose (needs Docker) |
@@ -141,7 +144,10 @@ CPU service and the `cuda` / `vulkan` profile services share the same port and
 
 ## WebUI vs `web/`
 
-- **`app/webui/`** — authenticated HTMX admin at `/` (`/ui/…`, `/assets`). Token,
+- **`ui/`** — authenticated Next.js admin at `/`, a static export using only the
+  `/v1/` JSON API. The CSP allows no inline scripts, so `ui/scripts/publish.mjs`
+  moves the ones Next.js emits into files. Do not loosen the CSP instead.
+- **`app/webui/`** — the classic HTMX admin at `/classic` (`/ui/…`, `/assets`). Token,
   models, pairing QR, mic benchmark, redacted diagnostics, device tokens.
 - **`web/`** — static landing at [vocagateway.vocahq.com](https://vocagateway.vocahq.com/).
   No bundler. GitHub Pages from `web/` on `main` (`.github/workflows/deploy-pages.yml`).
@@ -170,7 +176,7 @@ behind a reverse proxy at a **domain root**, not a subpath.
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `quality.yml` | `app/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config |
+| `quality.yml` | `app/`, `ui/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config; a separate job builds, type-checks and tests `ui/` |
 | `container.yml` | `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU/CUDA/Vulkan matrix (representative CUDA architecture), CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |

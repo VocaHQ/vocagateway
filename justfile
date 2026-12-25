@@ -24,6 +24,19 @@ _default:
 install:
     uv sync --all-groups --all-extras
 
+# Build the web interface into app/webui/dist (needs Node.js 22.18 or newer)
+[group('dev')]
+ui:
+    npm --prefix ui ci
+    npm --prefix ui run build
+
+# Type-check and test the web interface
+[group('dev')]
+ui-check:
+    npm --prefix ui run build
+    npm --prefix ui run typecheck
+    npm --prefix ui test
+
 # Serve the landing page at http://127.0.0.1:4173/
 [group('dev')]
 site:

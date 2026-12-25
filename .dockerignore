@@ -1,5 +1,5 @@
-# Allowlist, not a denylist. The build copies exactly four things — pyproject.toml,
-# uv.lock, README.md (hatchling reads it for the wheel metadata) and app/ — so
+# Allowlist, not a denylist. The build copies exactly five things — pyproject.toml,
+# uv.lock, README.md (hatchling reads it for the wheel metadata), app/ and ui/ — so
 # everything else is excluded up front and re-admitted below. A denylist has to be
 # amended every time the repo grows a directory; this does not, and it keeps the
 # context small enough that a build never waits on it.
@@ -13,7 +13,14 @@
 !README.md
 !app
 !app/**
+!ui
+!ui/**
 
 # Re-exclude what the allowlist above lets back in through app/.
 app/**/__pycache__
 app/**/*.pyc
+# Built inside the image, from the lockfile.
+app/webui/dist
+ui/node_modules
+ui/.next
+ui/out

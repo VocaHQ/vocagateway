@@ -118,18 +118,11 @@ class PairingPresenter:
             )
         )
 
-    def forget_url(self, url: str) -> str:
-        try:
-            normalized = normalize_gateway_input(url, self.ctx.settings.port, include_port=False)
-        except ValueError as error:
-            raise APIProblem(HTTP_400_BAD_REQUEST, "invalid_pairing_url", str(error)) from error
-        cfg = self.ctx.pairing_config
-        if self.ctx.engine_manager is not None and normalized in cfg.pairing_urls:
-            cfg.pairing_urls.remove(normalized)
-            if cfg.pairing_url == normalized:
-                cfg.pairing_url = None
-            cfg.save(self.ctx.config_path)
-        return self.render_html()
+    def remember_url(self, url: str, *, include_port: bool) -> str:
+        """Select an address for pairing, saving it when discovery cannot see it."""
+        selected = resolve_pairing_url(self.ctx, url, include_port=include_port)
+        self._persist_url(selected)
+        return selected
 
     def _candidates(self) -> list[str]:
         candidates = list(self._discovered)
@@ -197,7 +190,14 @@ def pairing_html(
 
 
 def forget_pairing_url(ctx: GatewayContext, url: str) -> str:
-    return PairingPresenter(ctx).forget_url(url)
+    normalized = resolve_pairing_url(ctx, url, include_port=False)
+    cfg = ctx.pairing_config
+    if ctx.engine_manager is not None and normalized in cfg.pairing_urls:
+        cfg.pairing_urls.remove(normalized)
+        if cfg.pairing_url == normalized:
+            cfg.pairing_url = None
+        cfg.save(ctx.config_path)
+    return normalized
 
 
 def resolve_pairing_url(
@@ -206,12 +206,15 @@ def resolve_pairing_url(
     *,
     include_port: bool = True,
 ) -> str:
-    candidates = discover_gateway_base_urls(ctx.settings.port)
     if url:
         try:
             return normalize_gateway_input(url, ctx.settings.port, include_port=include_port)
         except ValueError as error:
             raise APIProblem(HTTP_400_BAD_REQUEST, "invalid_pairing_url", str(error)) from error
+    candidates = discover_gateway_base_urls(ctx.settings.port)
+    forget_stale_lan_addresses(ctx, candidates)
+    if ctx.pairing_config.pairing_url:
+        return ctx.pairing_config.pairing_url
     if not candidates:
         raise APIProblem(
             HTTP_503_SERVICE_UNAVAILABLE,

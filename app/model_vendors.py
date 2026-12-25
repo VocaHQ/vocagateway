@@ -122,6 +122,11 @@ def vendor_for(family: str) -> Vendor | None:
     return VENDORS.get(_FAMILY_VENDORS.get(family, ""))
 
 
+def vendor_name(family: str) -> str | None:
+    vendor = vendor_for(family)
+    return vendor.name if vendor else None
+
+
 def mapped_families() -> frozenset[str]:
     """Every family this module can mark. Read by the test that guards it."""
     return frozenset(_FAMILY_VENDORS)
