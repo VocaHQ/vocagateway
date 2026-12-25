@@ -92,6 +92,21 @@ compose:
     VOCAGATEWAY_TOKEN=test-token-with-at-least-thirty-two-characters \
       docker compose -f compose.prod.yaml config --quiet
 
+# Build the gateway process that the desktop app bundles
+[group('desktop')]
+desktop-server:
+    npm --prefix desktop run server
+
+# Run the desktop app from source (needs `just desktop-server` once)
+[group('desktop')]
+desktop-dev:
+    npm --prefix desktop run dev
+
+# Build desktop installers for this operating system
+[group('desktop')]
+desktop-build: desktop-server
+    npm --prefix desktop run build
+
 # Start the gateway on http://127.0.0.1:8765/
 [group('run')]
 run:

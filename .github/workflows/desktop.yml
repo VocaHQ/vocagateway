@@ -1,0 +1,86 @@
+name: Desktop app
+
+# Builds the desktop app on each system it ships for. The parts that differ
+# between systems (the frozen Python server, its engines, the installers) can
+# only be checked there. Installers are unsigned until signing certificates
+# exist, so they are workflow artifacts and are not attached to a release.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'desktop/**'
+      - 'app/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, runner: macos-15, bundles: 'app,dmg' }
+          - { name: windows-x64, runner: windows-2025, bundles: nsis }
+          # The oldest supported release: the app needs at least the C library
+          # it was built against.
+          - { name: linux-x64, runner: ubuntu-22.04, bundles: 'deb,rpm' }
+          - { name: linux-arm64, runner: ubuntu-22.04-arm, bundles: 'deb,rpm' }
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf rpm
+      # Ends with the packaged server's own self-test: every engine must load
+      # on this system, or the job fails here.
+      - name: Build the packaged server
+        run: uv run --no-project server/build.py
+      - name: Start and stop the packaged server
+        run: uv run --no-project server/smoke.py
+      - run: npm ci --no-audit --no-fund
+      - name: Lint and test the shell
+        working-directory: desktop/src-tauri
+        run: |
+          rustup component add clippy rustfmt
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Build the installers
+        run: npm run build -- --bundles "${BUNDLES}" -- --locked
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: vocagateway-desktop-${{ matrix.name }}
+          path: |
+            desktop/src-tauri/target/release/bundle/dmg/*.dmg
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+          if-no-files-found: error
+          retention-days: 14

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import platform
-import resource
+import sys
 import time
 import wave
 from abc import ABC, abstractmethod
@@ -33,6 +33,10 @@ from app.models.base import (
     TranscriptionEngine,
     TranscriptionOptions,
 )
+
+# POSIX only: importing it unconditionally stops the gateway starting on Windows.
+if sys.platform != "win32":
+    import resource
 
 ENGINE_OVERLOADED = "engine_overloaded"
 CLIENT_DISCONNECTED = "client_disconnected"
@@ -557,6 +561,8 @@ class _Pipeline:
 
     @classmethod
     def peak_memory_mb(cls) -> float | None:
+        if sys.platform == "win32":
+            return None
         try:
             usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         except (OSError, ValueError):

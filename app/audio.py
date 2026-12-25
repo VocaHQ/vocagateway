@@ -4,6 +4,7 @@ import asyncio
 import math
 import os
 import signal
+import sys
 import wave
 from array import array
 from contextlib import suppress
@@ -64,9 +65,11 @@ def _kill_process_group(process: asyncio.subprocess.Process) -> None:
     pid = process.pid
     if pid is None:
         return
-    with suppress(ProcessLookupError, PermissionError, OSError):
-        os.killpg(pid, signal.SIGKILL)
-        return
+    # Windows has no process groups to signal, so only the child itself is killed.
+    if sys.platform != "win32":
+        with suppress(ProcessLookupError, PermissionError, OSError):
+            os.killpg(pid, signal.SIGKILL)
+            return
     with suppress(ProcessLookupError):
         process.kill()
 

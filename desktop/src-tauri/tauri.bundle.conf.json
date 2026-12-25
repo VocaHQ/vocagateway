@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../server/dist/vocagateway-server/": "server/"
+    }
+  }
+}

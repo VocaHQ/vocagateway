@@ -1,0 +1,15 @@
+{
+  "name": "vocagateway-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "tauri": "tauri",
+    "server": "uv run --no-project server/build.py",
+    "dev": "tauri dev",
+    "build": "tauri build --config src-tauri/tauri.bundle.conf.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

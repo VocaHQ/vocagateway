@@ -1,0 +1,61 @@
+/* Colours match app/webui/styles.css. */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --line: #cdcbc3;
+  --text: #1a1c1b;
+  --muted: #5c6360;
+  --accent: #0f6b57;
+  --accent-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141614;
+    --surface: #1b1c1b;
+    --line: #3d423e;
+    --text: #e3e4e1;
+    --muted: #a2aba5;
+    --accent: #77d0b2;
+    --accent-ink: #00382a;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+}
+
+img { border-radius: 14px; }
+h1 { margin: 0 0 6px; font-size: 20px; }
+p { margin: 0; max-width: 44ch; color: var(--muted); overflow-wrap: anywhere; }
+progress { width: 200px; accent-color: var(--accent); }
+[hidden] { display: none !important; }
+#actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
