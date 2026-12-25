@@ -24,6 +24,7 @@ ARG ACCEL=cpu
 ARG WHISPER_CPP_VERSION=v1.9.1
 ARG LLAMA_CPP_VERSION=v0.4.0
 ARG UV_VERSION=0.8.0
+ARG NODE_VERSION=24
 ARG PYTHON_VERSION=3.12
 # The CPU builder and its runtime must share a Debian release. The ARM variant
 # list below reaches armv9.2+sme, which needs a compiler that knows the flag
@@ -298,6 +299,17 @@ RUN --mount=type=cache,id=apt-cache-ubuntu,target=/var/cache/apt,sharing=locked 
 # Runtime — shared by all three accelerators.
 # ---------------------------------------------------------------------------
 
+# The web interface. Its output is plain files, the same for every accelerator and
+# architecture, so it builds once on the build machine's own platform.
+FROM --platform=${BUILDPLATFORM} node:${NODE_VERSION}-slim AS ui-builder
+WORKDIR /ui
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    VOCAGATEWAY_UI_DIST=/out
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-fund --no-audit
+COPY ui ./
+RUN npm run build
+
 FROM runtime-base-${ACCEL} AS runtime
 ARG ACCEL
 COPY --from=uv /uv /uvx /bin/
@@ -360,6 +372,7 @@ COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,id=uv-${ACCEL},target=/root/.cache/uv \
     uv sync --frozen --no-dev --extra engines --no-install-project
 COPY app ./app
+COPY --from=ui-builder /out ./app/webui/dist
 RUN --mount=type=cache,id=uv-${ACCEL},target=/root/.cache/uv \
     uv sync --frozen --no-dev --extra engines --no-editable \
     && groupadd --gid 10001 vocaphone \

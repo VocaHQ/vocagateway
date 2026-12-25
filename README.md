@@ -38,7 +38,7 @@ The gateway takes bounded recordings from
 [vocaphone](https://github.com/VocaHQ/vocaphone) (iOS/Android), and from
 VocaLinux when that app is set to `remote_api`. FFmpeg normalizes the audio, a
 local speech engine transcribes it, and the gateway returns an idempotent
-transcript. The authenticated HTMX WebUI covers setup, model management, engine
+transcript. The authenticated WebUI covers setup, model management, engine
 selection, microphone testing, and operational status.
 
 Gateway mode is not on-device processing. Audio leaves the client and travels to
@@ -397,13 +397,25 @@ suspecting the variables. Reporting is gated on it, and it is off by default.
 
 ## WebUI
 
+The WebUI is a Next.js app in [`ui/`](ui/), exported to plain files that the gateway
+serves itself. The container image includes it. In a source checkout, build it once
+with Node.js 22.18 or newer, and again after an update:
+
+```bash
+just ui
+```
+
+Node.js is needed only for that build, never to run the gateway. Without a build,
+the gateway serves the earlier HTMX interface at `/`. That interface also stays
+available at `/classic`.
+
 The authenticated WebUI provides:
 
 - dependency, storage, model, and engine setup checks
 - process uptime, active/queued work, outcomes, rejections, and stage-level latency
 - detected CPU allocation/features, container state, and available accelerators
 - hardware-aware model recommendations and disk-size/RAM guidance
-- a vendor mark on every model family — whose model it is, at a glance: NVIDIA's
+- the maker of every model, at a glance: NVIDIA's
   Parakeet and Canary, OpenAI's Whisper, Alibaba's SenseVoice, and so on
 - background downloads with scoped progress polling and cancellation
 - model selection/deletion and persistent engine settings

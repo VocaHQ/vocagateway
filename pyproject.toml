@@ -155,5 +155,9 @@ per-file-ignores = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+# Built by `just ui` and ignored by git, which hatchling would otherwise follow.
+artifacts = ["app/webui/dist/**"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["app"]

@@ -1,0 +1,221 @@
+"use client";
+
+import { startTransition, useCallback, useEffect, useState, type ReactNode } from "react";
+
+import { MINIMUM_TOKEN_LENGTH, token, useApi } from "../lib/api.ts";
+import { engineLabel } from "../lib/format.ts";
+import type { Status } from "../lib/types.ts";
+import { About } from "./About.tsx";
+import { Cleanup } from "./Cleanup.tsx";
+import { Models } from "./Models.tsx";
+import { Overview } from "./Overview.tsx";
+import { Pair } from "./Pair.tsx";
+import { Settings } from "./Settings.tsx";
+import { ToastProvider } from "./ui.tsx";
+
+export type Go = (page: string) => void;
+
+const PAGES: Record<string, { label: string; icon: string; view: (go: Go) => ReactNode }> = {
+  overview: { label: "Overview", icon: "M3 10l9-7 9 7v10H3zM9 20v-7h6v7", view: (go) => <Overview go={go} /> },
+  models: { label: "Models", icon: "M4 4h16v6H4zM4 14h16v6H4z", view: () => <Models /> },
+  cleanup: { label: "Cleanup", icon: "M4 7h16M4 12h10M4 17h7M17 14l1.5 3L22 18.5l-3.5 1.5L17 23l-1.5-3L12 18.5l3.5-1.5z", view: () => <Cleanup /> },
+  pair: { label: "Pair & test", icon: "M8 2h8v20H8zM11 18h2", view: () => <Pair /> },
+  settings: { label: "Settings", icon: "M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6", view: () => <Settings /> },
+  about: { label: "About", icon: "M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", view: () => <About /> },
+};
+
+function pageFromAddress(): string {
+  const name = location.hash.slice(1);
+  if (name === "test") return "pair";
+  return name in PAGES ? name : "overview";
+}
+
+export function Shell() {
+  // The token and the page live in the browser, so the exported HTML has neither.
+  const [ready, setReady] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [refusal, setRefusal] = useState("");
+
+  useEffect(() => {
+    token.whenRejected((message) => {
+      setRefusal(message);
+      setSignedIn(false);
+    });
+    setSignedIn(token.get().length >= MINIMUM_TOKEN_LENGTH);
+    setReady(true);
+  }, []);
+
+  if (!ready) return <div className="boot" />;
+  return (
+    <ToastProvider>
+      {signedIn ? (
+        <Workspace />
+      ) : (
+        <SignIn
+          refusal={refusal}
+          onDone={() => {
+            setRefusal("");
+            setSignedIn(true);
+          }}
+        />
+      )}
+    </ToastProvider>
+  );
+}
+
+function SignIn({ refusal, onDone }: { refusal: string; onDone: () => void }) {
+  const [error, setError] = useState(refusal);
+  return (
+    <main className="sign-in">
+      <form
+        className="card"
+        action={(form) => {
+          const value = String(form.get("token")).trim();
+          if (value.length < MINIMUM_TOKEN_LENGTH) {
+            setError(`A gateway token has at least ${MINIMUM_TOKEN_LENGTH} characters.`);
+            return;
+          }
+          token.set(value);
+          onDone();
+        }}
+      >
+        <img src="/assets/voca-logo.svg" width="40" height="40" alt="" />
+        <h1>Connect to your gateway</h1>
+        <p>Paste the gateway token. It stays in this browser. To see it, run this on the gateway:</p>
+        <code className="block">cat ~/.config/vocagateway/token</code>
+        <label className="field">
+          <span>Gateway token</span>
+          <input name="token" type="password" autoComplete="off" spellCheck={false} autoFocus />
+        </label>
+        {error && <p className="notice failed" role="alert">{error}</p>}
+        <button className="primary">Connect</button>
+      </form>
+    </main>
+  );
+}
+
+function Workspace() {
+  const [page, setPage] = useState(pageFromAddress);
+  const { data: status } = useApi<Status>("/v1/admin/status", 5000);
+
+  const go = useCallback<Go>((name) => {
+    history.pushState(null, "", `#${name}`);
+    startTransition(() => setPage(name));
+    scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const follow = () => setPage(pageFromAddress());
+    addEventListener("popstate", follow);
+    addEventListener("hashchange", follow);
+    return () => {
+      removeEventListener("popstate", follow);
+      removeEventListener("hashchange", follow);
+    };
+  }, []);
+
+  const ready = status?.engine.ready;
+  return (
+    <div className="layout">
+      <a className="skip" href="#content" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("content")?.focus();
+      }}>
+        Skip to content
+      </a>
+      <aside className="rail">
+        <div className="brand">
+          <img src="/assets/voca-logo.svg" width="28" height="28" alt="" />
+          <strong>VocaGateway</strong>
+        </div>
+        <nav aria-label="Gateway">
+          {Object.entries(PAGES).map(([name, { label, icon }]) => (
+            <a
+              key={name}
+              href={`#${name}`}
+              aria-current={page === name ? "page" : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                go(name);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+              <span>{label}</span>
+            </a>
+          ))}
+        </nav>
+        <button type="button" className="engine" onClick={() => go("models")}>
+          <span className={ready ? "dot on" : "dot"} aria-hidden="true" />
+          <span>
+            <strong>{!status ? "Connecting" : ready ? "Ready" : "Not ready"}</strong>
+            <small>{status ? engineLabel(status.engine.name) : " "}</small>
+          </span>
+        </button>
+        <ThemeButton />
+      </aside>
+      <main id="content" tabIndex={-1}>
+        {status && <ExposureNotice host={status.bind_host} />}
+        <div className="page" key={page}>
+          {PAGES[page]!.view(go)}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const THEMES = ["system", "light", "dark"] as const;
+const THEME_KEY = "vocagateway.theme";
+
+function ThemeButton() {
+  const [theme, setTheme] = useState<string>(() => localStorage.getItem(THEME_KEY) ?? "system");
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && media.matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme]);
+  const next = THEMES[(THEMES.indexOf(theme as (typeof THEMES)[number]) + 1) % THEMES.length]!;
+  return (
+    <button
+      type="button"
+      className="quiet theme"
+      onClick={() => {
+        localStorage.setItem(THEME_KEY, next);
+        setTheme(next);
+      }}
+    >
+      Theme: {theme}
+    </button>
+  );
+}
+
+const DISMISS_KEY = "vocagateway.exposure-dismiss-until";
+const DAY = 24 * 60 * 60 * 1000;
+
+function ExposureNotice({ host }: { host: string }) {
+  const [hidden, setHidden] = useState(() => Number(localStorage.getItem(DISMISS_KEY)) > Date.now());
+  if (hidden || !["0.0.0.0", "::", ""].includes(host)) return null;
+  return (
+    <div className="notice warn">
+      <p>
+        <strong>Listening on every network interface.</strong> The API still needs the token. Keep
+        the firewall on, use Tailscale for remote access, and never publish this port to the
+        internet.
+      </p>
+      <button
+        type="button"
+        className="quiet"
+        onClick={() => {
+          localStorage.setItem(DISMISS_KEY, String(Date.now() + DAY));
+          setHidden(true);
+        }}
+      >
+        Hide for a day
+      </button>
+    </div>
+  );
+}

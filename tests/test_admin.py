@@ -1014,7 +1014,7 @@ def _assert_about_surface(html: str) -> None:
 
 
 async def test_webui_shell_is_public(admin_client: httpx.AsyncClient) -> None:
-    response = await admin_client.get("/")
+    response = await admin_client.get("/classic")
     assert response.status_code == HTTP_200_OK
     assert "htmx.min.js" in response.text
     assert 'data-tab="about"' in response.text
