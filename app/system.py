@@ -28,6 +28,14 @@ MAXIMUM_INFERENCE_THREADS = 8
 # reported topology claiming fewer cores than that is not believable and is
 # treated as a floor rather than a count. See `_linux_physical_cpus`.
 MAXIMUM_THREADS_PER_CORE = 2
+# ONNX Runtime on a Cortex-A76 board (Raspberry Pi 5) saturates the shared memory
+# bus before it runs out of cores. Measured on a 4-core Pi 5 with interleaved
+# runs: Zipformer 20M took 699 ms on two threads and 1437 ms on four; Canary 180M
+# took 1259 ms and 1452 ms. Identified by CPU part because that survives inside a
+# container, and because server Arm cores (Neoverse) report different parts and
+# have the bandwidth to use every core.
+CORTEX_A76_CPU_PART = "0xd0b"
+CORTEX_A76_ONNX_THREADS = 2
 
 # Engines that cannot run on every host, and the requirement the WebUI shows.
 # The desktop-app adapters are the strictest: Handy ships for macOS, and VocaMac
@@ -251,6 +259,14 @@ class _CpuSets:
         return max(1, min(cores, MAXIMUM_INFERENCE_THREADS))
 
     @classmethod
+    def onnx_threads(cls, configured: int = 0) -> int:
+        """Threads for ONNX Runtime, which some boards cannot feed on every core."""
+        threads = cls.inference_threads(configured)
+        if configured > 0 or not cls._all_cores_are_cortex_a76():
+            return threads
+        return min(threads, CORTEX_A76_ONNX_THREADS)
+
+    @classmethod
     def physical_cpu_count(cls, logical_cpus: int) -> int:
         """Physical cores, preferring performance cores on Apple silicon."""
         if platform.system() == "Darwin":
@@ -263,6 +279,15 @@ class _CpuSets:
         cls._append_quota(limits)
         cls._append_cpuset(limits)
         return round(min(limits), 2)
+
+    @classmethod
+    def _all_cores_are_cortex_a76(cls) -> bool:
+        parts = {
+            line.partition(KEY_VALUE_SEPARATOR)[2].strip().lower()
+            for line in _HostDetector._linux_cpuinfo().splitlines()
+            if line.lower().startswith("cpu part")
+        }
+        return parts == {CORTEX_A76_CPU_PART}
 
     @classmethod
     def _darwin_physical_cpus(cls, logical_cpus: int) -> int:
@@ -592,6 +617,7 @@ class _HostDetector:
 
 detect_system = _HostDetector.detect
 inference_thread_count = _CpuSets.inference_threads
+onnx_thread_count = _CpuSets.onnx_threads
 engine_requirement = _EngineHost.requirement
 engine_runs_on = _EngineHost.runs_on
 engine_runs_here = _EngineHost.runs_here
