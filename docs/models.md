@@ -2,7 +2,7 @@
 
 # Models and languages
 
-Every model in the catalog (79 of them), what it speaks, and which models cover a given language. Generated from `app/catalog.py`, so it always matches the catalog the gateway actually ships.
+Every model in the catalog (85 of them), what it speaks, and which models cover a given language. Generated from `app/catalog.py`, so it always matches the catalog the gateway actually ships.
 
 The WebUI Models tab shows the same information per card, with a language filter. Use this page to pick a model before installing anything.
 
@@ -39,6 +39,12 @@ Portable INT8 CPU models. Run everywhere, including containers.
 | Qwen3-ASR 0.6B INT8 | 987 MB | [30 languages](#language-set-30-b59576aa) | auto language | Apache 2.0 |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | 682 MB | [28 languages](#language-set-28-2630314c) | streaming, auto language | OpenMDW 1.1 |
 | Bengali Streaming Zipformer | 94 MB | Bengali | streaming | Apache 2.0 |
+| Parakeet Ultra 0.6B INT8 | 672 MB | [25 languages](#language-set-25-94430147) | — | CC BY 4.0 |
+| Haas Japanese v1.0 INT8 | 659 MB | Japanese | — | Apache 2.0 |
+| GigaAM v4 RNNT Russian + English | 247 MB | Russian, English | auto language | MIT |
+| X-ASR Mandarin + English INT8 | 176 MB | Mandarin Chinese, English | auto language | Apache 2.0 |
+| SenseVoice Small Cantonese INT8 | 237 MB | Cantonese, Mandarin Chinese, English, Japanese, Korean | auto language | Apache 2.0 |
+| Nemotron Speech Streaming English INT8 | 662 MB | English | streaming | NVIDIA Open Model License |
 | IndicConformer Assamese INT8 | 198 MB | Assamese | — | MIT |
 | IndicConformer Bengali INT8 | 198 MB | Bengali | — | MIT |
 | IndicConformer Bodo INT8 | 198 MB | Bodo | — | MIT |
@@ -158,7 +164,7 @@ English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Man
 
 ### 25 languages
 
-Used by: MLX Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3 INT8.
+Used by: MLX Parakeet TDT 0.6B v3, Parakeet TDT 0.6B v3 INT8, Parakeet Ultra 0.6B INT8.
 
 Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish, Russian, Ukrainian.
 
@@ -472,7 +478,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Bulgarian</strong> (<code>bg</code>) — 14 models</summary>
+<summary><strong>Bulgarian</strong> (<code>bg</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -482,6 +488,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
@@ -515,7 +522,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Cantonese</strong> (<code>yue</code>) — 15 models</summary>
+<summary><strong>Cantonese</strong> (<code>yue</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -526,6 +533,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
+| SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
@@ -557,7 +565,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Croatian</strong> (<code>hr</code>) — 14 models</summary>
+<summary><strong>Croatian</strong> (<code>hr</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -567,6 +575,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
@@ -579,7 +588,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Czech</strong> (<code>cs</code>) — 17 models</summary>
+<summary><strong>Czech</strong> (<code>cs</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -591,6 +600,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -604,7 +614,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Danish</strong> (<code>da</code>) — 17 models</summary>
+<summary><strong>Danish</strong> (<code>da</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -616,6 +626,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -638,7 +649,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Dutch</strong> (<code>nl</code>) — 18 models</summary>
+<summary><strong>Dutch</strong> (<code>nl</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -650,6 +661,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -664,7 +676,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>English</strong> (<code>en</code>) — 39 models</summary>
+<summary><strong>English</strong> (<code>en</code>) — 44 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -690,11 +702,16 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Moonshine English Small Streaming | moonshine | 142 MB | streaming |
 | Moonshine English Medium Streaming | moonshine | 269 MB | streaming |
 | Streaming Zipformer English 20M INT8 | sherpa-onnx | 44 MB | streaming |
+| X-ASR Mandarin + English INT8 | sherpa-onnx | 176 MB | auto language |
 | Canary 180M Flash English INT8 | sherpa-onnx | 210 MB | — |
+| SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
+| GigaAM v4 RNNT Russian + English | sherpa-onnx | 247 MB | auto language |
 | Parakeet TDT 0.6B v2 INT8 | sherpa-onnx | 661 MB | — |
+| Nemotron Speech Streaming English INT8 | sherpa-onnx | 662 MB | streaming |
 | Parakeet Unified English INT8 | sherpa-onnx | 663 MB | — |
 | Parakeet Unified English INT8 Streaming 560 ms | sherpa-onnx | 663 MB | streaming |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -711,7 +728,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Estonian</strong> (<code>et</code>) — 14 models</summary>
+<summary><strong>Estonian</strong> (<code>et</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -721,6 +738,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
@@ -765,7 +783,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Finnish</strong> (<code>fi</code>) — 17 models</summary>
+<summary><strong>Finnish</strong> (<code>fi</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -777,6 +795,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -790,7 +809,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>French</strong> (<code>fr</code>) — 19 models</summary>
+<summary><strong>French</strong> (<code>fr</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -803,6 +822,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | MLX Granite Speech 4.1 2B Multilingual | mlx-audio | 4.64 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -855,7 +875,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>German</strong> (<code>de</code>) — 21 models</summary>
+<summary><strong>German</strong> (<code>de</code>) — 22 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -870,6 +890,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Granite Speech 4.1 2B Multilingual | mlx-audio | 4.64 GB | Apple silicon |
 | Moonshine German Tiny Streaming | moonshine | 32 MB | streaming |
 | Moonshine German Small Streaming | moonshine | 122 MB | streaming |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -884,7 +905,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Greek</strong> (<code>el</code>) — 17 models</summary>
+<summary><strong>Greek</strong> (<code>el</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -896,6 +917,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
@@ -1042,7 +1064,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Hungarian</strong> (<code>hu</code>) — 17 models</summary>
+<summary><strong>Hungarian</strong> (<code>hu</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1054,6 +1076,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -1110,7 +1133,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Italian</strong> (<code>it</code>) — 18 models</summary>
+<summary><strong>Italian</strong> (<code>it</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1122,6 +1145,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -1136,7 +1160,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Japanese</strong> (<code>ja</code>) — 22 models</summary>
+<summary><strong>Japanese</strong> (<code>ja</code>) — 24 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1151,8 +1175,10 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Moonshine Japanese Tiny Streaming | moonshine | 32 MB | streaming |
 | Moonshine Japanese Small Streaming | moonshine | 122 MB | streaming |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
+| SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| Haas Japanese v1.0 INT8 | sherpa-onnx | 659 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
@@ -1287,7 +1313,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Korean</strong> (<code>ko</code>) — 20 models</summary>
+<summary><strong>Korean</strong> (<code>ko</code>) — 21 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1300,6 +1326,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | Moonshine Korean | moonshine | 72 MB | personal use |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
+| SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
@@ -1365,7 +1392,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Latvian</strong> (<code>lv</code>) — 13 models</summary>
+<summary><strong>Latvian</strong> (<code>lv</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1375,6 +1402,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
@@ -1405,7 +1433,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Lithuanian</strong> (<code>lt</code>) — 13 models</summary>
+<summary><strong>Lithuanian</strong> (<code>lt</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1415,6 +1443,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
@@ -1539,7 +1568,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Maltese</strong> (<code>mt</code>) — 13 models</summary>
+<summary><strong>Maltese</strong> (<code>mt</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1549,6 +1578,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
@@ -1560,7 +1590,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Mandarin Chinese</strong> (<code>zh</code>) — 21 models</summary>
+<summary><strong>Mandarin Chinese</strong> (<code>zh</code>) — 23 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1573,6 +1603,8 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | Moonshine Mandarin Tiny Streaming | moonshine | 32 MB | streaming |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
+| X-ASR Mandarin + English INT8 | sherpa-onnx | 176 MB | auto language |
+| SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
@@ -1796,7 +1828,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Polish</strong> (<code>pl</code>) — 18 models</summary>
+<summary><strong>Polish</strong> (<code>pl</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1808,6 +1840,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -1822,7 +1855,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Portuguese</strong> (<code>pt</code>) — 19 models</summary>
+<summary><strong>Portuguese</strong> (<code>pt</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1835,6 +1868,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | MLX Granite Speech 4.1 2B Multilingual | mlx-audio | 4.64 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -1871,7 +1905,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Romanian</strong> (<code>ro</code>) — 17 models</summary>
+<summary><strong>Romanian</strong> (<code>ro</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1883,6 +1917,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -1896,7 +1931,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Russian</strong> (<code>ru</code>) — 21 models</summary>
+<summary><strong>Russian</strong> (<code>ru</code>) — 23 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1911,7 +1946,9 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | GigaAM v3 CTC Russian INT8 | sherpa-onnx | 225 MB | — |
 | GigaAM v3 RNNT Russian | sherpa-onnx | 230 MB | — |
+| GigaAM v4 RNNT Russian + English | sherpa-onnx | 247 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -2033,7 +2070,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Slovak</strong> (<code>sk</code>) — 14 models</summary>
+<summary><strong>Slovak</strong> (<code>sk</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2043,6 +2080,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
@@ -2055,7 +2093,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Slovenian</strong> (<code>sl</code>) — 13 models</summary>
+<summary><strong>Slovenian</strong> (<code>sl</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2065,6 +2103,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
@@ -2095,7 +2134,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Spanish</strong> (<code>es</code>) — 21 models</summary>
+<summary><strong>Spanish</strong> (<code>es</code>) — 22 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2110,6 +2149,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Granite Speech 4.1 2B Multilingual | mlx-audio | 4.64 GB | Apple silicon |
 | Moonshine Spanish Tiny Streaming | moonshine | 32 MB | streaming |
 | Moonshine Spanish Small Streaming | moonshine | 122 MB | streaming |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -2164,7 +2204,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Swedish</strong> (<code>sv</code>) — 17 models</summary>
+<summary><strong>Swedish</strong> (<code>sv</code>) — 18 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2176,6 +2216,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
@@ -2380,7 +2421,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Ukrainian</strong> (<code>uk</code>) — 15 models</summary>
+<summary><strong>Ukrainian</strong> (<code>uk</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2391,6 +2432,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | Moonshine Ukrainian | moonshine | 141 MB | personal use |
+| Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |

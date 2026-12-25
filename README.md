@@ -91,7 +91,7 @@ Longer form ([docs index](docs/)): [deployment.md](docs/deployment.md)
 (operations, backup, Compose profiles) · [configuration.md](docs/configuration.md) (paths, environment
 variables, pairing payload) · [tailscale.md](docs/tailscale.md) (private HTTPS)
 · [troubleshooting.md](docs/troubleshooting.md) (what to check when it breaks)
-· [models.md](docs/models.md) (all 79 models and 115 languages)
+· [models.md](docs/models.md) (all 85 models and 115 languages)
 
 ## Deployment summary
 
@@ -455,7 +455,7 @@ covers 25 European languages. The English-only v2 spends all of its capacity on
 English and transcribes it more accurately. Pick v2 if you dictate only in
 English.
 
-Full per-model language coverage (all 79 models, and a reverse index from each
+Full per-model language coverage (all 85 models, and a reverse index from each
 of the 115 languages to the models that cover it) is in
 [models.md](docs/models.md). The WebUI Models tab shows the same per card, with
 a language filter.
