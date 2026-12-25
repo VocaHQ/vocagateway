@@ -8,6 +8,10 @@ transcribe files or pair a phone. It is for macOS, Windows and Linux.
 `Desktop app` workflow builds unsigned installers, and only the Linux arm64
 build has been run outside CI so far.
 
+| Transcribe | Phones |
+| --- | --- |
+| ![Transcribing two files](images/desktop/transcribe.png) | ![Pairing a phone](images/desktop/phones.png) |
+
 ## What is inside
 
 | Part | What it does |
