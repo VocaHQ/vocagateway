@@ -20,7 +20,7 @@ test("no inline script survives, and order and external scripts are kept", () =>
     '<script src="/a.js" async=""></script><script id="x">one()</script><script>two("$&")</script>',
     "/inline",
   );
-  assert.doesNotMatch(page, /<script[^>]*>[^<]/);
+  assert.doesNotMatch(page, /<script[^>]*>[^<]/i);
   assert.match(page, /^<script src="\/a\.js" async=""><\/script><script id="x" src="\/inline\//);
   assert.deepEqual([...files.values()], ["one()", 'two("$&")']);
 });
