@@ -347,7 +347,7 @@ _SENTENCE_OPENERS = frozenset(
 )
 _INITIALISM = re.compile(r"(?:[^\W\d_]\.){2,}")
 _ABBREVIATION_STOP = re.compile(r"\.\s+")
-_FIRST_WORD = re.compile(r"\s*[\"'“‘(\[]*([^\W\d_][\w'’]*)")
+_FIRST_WORD = re.compile(r"[^\W\d_][\w'’]*")
 _WORD_OPENERS = "([\"'“‘"
 
 
@@ -394,10 +394,10 @@ class _Abbreviations:
         last_word = before.rsplit(maxsplit=1)[-1].lstrip(_WORD_OPENERS)
         if last_word[:-1].lower() in _TITLES:
             return True
-        first_word = _FIRST_WORD.match(after)
-        if first_word is None or not first_word.group(1)[0].isupper():
+        first_word = _FIRST_WORD.match(after.lstrip().lstrip(_WORD_OPENERS))
+        if first_word is None or not first_word.group()[0].isupper():
             return True
-        return first_word.group(1).lower().replace("’", "'") not in _SENTENCE_OPENERS
+        return first_word.group().lower().replace("’", "'") not in _SENTENCE_OPENERS
 
 
 _SEGMENTERS = threading.local()
