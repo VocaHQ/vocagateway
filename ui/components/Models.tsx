@@ -155,8 +155,8 @@ function ModelRow(props: { model: Model; reload: () => Promise<void>; onOpen: ()
             type="button"
             className="quiet"
             disabled={busy}
-            onClick={() => {
-              if (confirm(`Delete ${model.label} from this machine? You can download it again.`))
+            onClick={async () => {
+              if (await confirm(`Delete ${model.label} from this machine? You can download it again.`))
                 void act(() => api(path(model), "DELETE"), `${model.label} deleted.`);
             }}
           >

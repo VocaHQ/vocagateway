@@ -113,8 +113,8 @@ function Devices() {
             </span>
             {device.revocable && (
               <span className="row">
-                <button type="button" disabled={busy} onClick={() => {
-                  if (!confirm(`Create a new code for ${device.label}? Its current token stops working at once.`)) return;
+                <button type="button" disabled={busy} onClick={async () => {
+                  if (!await confirm(`Create a new code for ${device.label}? Its current token stops working at once.`)) return;
                   void run(async () => {
                     const next = await api<{ id: string; label: string; token: string }>(`${base(device)}/rotate`, "POST");
                     await reload();
@@ -122,8 +122,8 @@ function Devices() {
                     setSecret({ ...next, qr: `data:image/svg+xml,${encodeURIComponent(svg)}` });
                   });
                 }}>New code</button>
-                <button type="button" className="quiet" disabled={busy} onClick={() => {
-                  if (confirm(`Revoke ${device.label}? It stops working at once.`))
+                <button type="button" className="quiet" disabled={busy} onClick={async () => {
+                  if (await confirm(`Revoke ${device.label}? It stops working at once.`))
                     void run(async () => { await api(base(device), "DELETE"); await reload(); }, `${device.label} revoked.`);
                 }}>Revoke</button>
               </span>

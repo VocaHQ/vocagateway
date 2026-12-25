@@ -32,7 +32,9 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| windows::show(app)))
         .plugin(tauri_plugin_autostart::Builder::new().args([HIDDEN_FLAG]).build())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // Its own click handler would call the shell from the page, which the admin
+        // window may not. `on_new_window` opens links for every window instead.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .manage(Supervisor::default())
         .manage(settings::Store::default())
         .manage(transcribe::Transcriber::default())

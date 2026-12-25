@@ -171,3 +171,22 @@ def test_the_shell_signs_in_with_the_key_the_web_ui_reads() -> None:
     assert f'TOKEN_KEY = "{key.group(1)}"' in web_ui
     assert f'TOKEN_KEY = "{key.group(1)}"' in page
     assert f"localStorage.setItem('{key.group(1)}'" in shell
+
+
+def test_pages_wait_for_the_answer_of_a_confirmation() -> None:
+    # In the desktop app confirm() returns a promise, so an answer nobody waits
+    # for always counts as yes.
+    sources = [ROOT / "app" / "webui" / "app.js", *(ROOT / "desktop" / "ui").glob("*.js")]
+    sources += (ROOT / "ui" / "components").glob("*.tsx")
+    code = "\n".join(source.read_text(encoding="utf-8") for source in sources)
+    calls = re.findall(r"(?:await )?(?<![\w.])confirm\((?!\))", code)
+
+    assert set(calls) == {"await confirm("}
+    # htmx asks by itself for hx-confirm, and does not wait either.
+    assert '"htmx:confirm"' in (ROOT / "app" / "webui" / "app.js").read_text(encoding="utf-8")
+
+
+def test_links_are_opened_by_the_shell_and_not_by_the_page() -> None:
+    main = (ROOT / "desktop" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
+
+    assert "open_js_links_on_click(false)" in main

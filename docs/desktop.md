@@ -28,8 +28,12 @@ transcribes.
 The shell starts the packaged server and waits for it to report its address and
 token. It then opens the app's page, already signed in. That page may call a
 fixed list of shell commands. The gateway's own web UI, under **Settings →
-Advanced settings**, may call none. If the shell quits or crashes, the server
-notices its input closing and stops too.
+Advanced settings**, may only show a message dialog, which is how it asks
+before deleting something. If the shell quits or crashes, the server notices
+its input closing and stops too.
+
+In the app, `confirm()` returns a promise. Always write `await confirm(…)`:
+without it, the answer counts as yes.
 
 ## Using it
 
