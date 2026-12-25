@@ -176,7 +176,7 @@ behind a reverse proxy at a **domain root**, not a subpath.
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `quality.yml` | `app/`, `ui/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config; a separate job builds, type-checks and tests `ui/` |
+| `quality.yml` | `app/`, `ui/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config; separate jobs build, type-check and test `ui/`, and audit both lockfiles |
 | `container.yml` | `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU/CUDA/Vulkan matrix (representative CUDA architecture), CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |

@@ -107,7 +107,7 @@ ARG WHISPER_CMAKE_EXTRA=""
 # wants BUILD_JOBS=3 or less for ACCEL=cuda.
 ARG BUILD_JOBS=""
 WORKDIR /src
-RUN curl --fail --location --show-error \
+RUN curl --fail --location --show-error --retry 5 --retry-all-errors \
       "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_CPP_VERSION}.tar.gz" \
       | tar --extract --gzip --strip-components=1
 
@@ -184,7 +184,7 @@ ARG LLAMA_CPP_VERSION
 ARG LLAMA_CMAKE_EXTRA=""
 ARG BUILD_JOBS=""
 WORKDIR /src
-RUN curl --fail --location --show-error \
+RUN curl --fail --location --show-error --retry 5 --retry-all-errors \
       "https://github.com/ggml-org/llama.cpp/archive/refs/tags/${LLAMA_CPP_VERSION}.tar.gz" \
       | tar --extract --gzip --strip-components=1
 
