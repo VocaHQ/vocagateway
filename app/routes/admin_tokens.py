@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Form, Response
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Response
 from starlette.status import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
 
 from app.admin_queries import token_entries
 from app.context import BOOTSTRAP_TOKEN_ID, GatewayContextDependency, require_token
 from app.errors import APIProblem
-from app.fragments.tokens import tokens_fragment_str
 from app.schemas import (
     DeviceTokenCreateRequest,
     DeviceTokenCreateResponse,
@@ -18,7 +14,6 @@ from app.schemas import (
 )
 
 router = APIRouter(dependencies=[Depends(require_token)])
-TokenLabelForm = Annotated[str | None, Form()]
 
 
 @router.get("/v1/admin/tokens", response_model=list[DeviceTokenEntry])
@@ -73,49 +68,3 @@ async def rotate_admin_token(
     return DeviceTokenCreateResponse(
         id=record.id, label=record.label, token=plaintext, created_at=record.created_at
     )
-
-
-@router.api_route(
-    "/ui/partials/tokens",
-    methods=["GET", "POST"],
-    response_class=HTMLResponse,
-    include_in_schema=False,
-)
-async def ui_tokens(
-    ctx: GatewayContextDependency,
-    label: TokenLabelForm = None,
-) -> HTMLResponse:
-    new_token = None
-    if label:
-        record, plaintext = ctx.token_store.create(label)
-        new_token = (record.label, plaintext)
-    return HTMLResponse(tokens_fragment_str(ctx, new_token=new_token))
-
-
-@router.delete("/ui/partials/tokens/{token_id}", response_class=HTMLResponse)
-async def ui_revoke_token(token_id: str, ctx: GatewayContextDependency) -> HTMLResponse:
-    if token_id == BOOTSTRAP_TOKEN_ID:
-        raise APIProblem(
-            HTTP_409_CONFLICT,
-            "bootstrap_token_not_revocable",
-            "Rotate VOCAGATEWAY_TOKEN or its token file instead of revoking it here.",
-        )
-    ctx.token_store.revoke(token_id)
-    return HTMLResponse(tokens_fragment_str(ctx))
-
-
-@router.post("/ui/partials/tokens/{token_id}/rotate", response_class=HTMLResponse)
-async def ui_rotate_token(token_id: str, ctx: GatewayContextDependency) -> HTMLResponse:
-    if token_id == BOOTSTRAP_TOKEN_ID:
-        raise APIProblem(
-            HTTP_409_CONFLICT,
-            "bootstrap_token_not_rotatable",
-            "Rotate VOCAGATEWAY_TOKEN or its token file instead of rotating it here.",
-        )
-    rotated = ctx.token_store.rotate(token_id)
-    if rotated is None:
-        raise APIProblem(
-            HTTP_404_NOT_FOUND, "token_not_found", "This device token no longer exists."
-        )
-    record, plaintext = rotated
-    return HTMLResponse(tokens_fragment_str(ctx, new_token=(record.label, plaintext)))

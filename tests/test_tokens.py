@@ -62,11 +62,9 @@ def test_cached_plaintext_available_after_c_f4371(tmp_path: Path) -> None:
     store = TokenStore(tmp_path / DEVICE_TOKENS_FILE_NAME)
     record, plaintext = store.create("iPad")
     assert store.cached_plaintext(record.id) == plaintext
-    assert [entry.id for entry in store.cached_entries()] == [record.id]
 
     store.revoke(record.id)
     assert store.cached_plaintext(record.id) is None
-    assert store.cached_entries() == []
 
 
 def test_cache_does_not_survive_a_fresh_sto_aaa(tmp_path: Path) -> None:
@@ -76,4 +74,3 @@ def test_cache_does_not_survive_a_fresh_sto_aaa(tmp_path: Path) -> None:
 
     second = TokenStore(path)
     assert second.cached_plaintext(record.id) is None
-    assert second.cached_entries() == []

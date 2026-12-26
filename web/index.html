@@ -411,16 +411,18 @@
           <article class="start-card reveal">
             <p class="tiny-label">native macOS</p>
             <h3>Apple silicon host</h3>
-            <pre><code>brew install ffmpeg whisperkit-cli whisper-cpp
+            <pre><code>brew install ffmpeg node whisperkit-cli whisper-cpp
 uv sync --all-groups --extra engines --extra apple
+npm --prefix ui ci &amp;&amp; npm --prefix ui run build
 uv run vocagateway</code></pre>
           </article>
 
           <article class="start-card reveal">
             <p class="tiny-label">native Linux</p>
             <h3>desktop or home server</h3>
-            <pre><code>sudo apt install ffmpeg
+            <pre><code>sudo apt install ffmpeg  # and Node.js 22.18+
 uv sync --all-groups --extra engines
+npm --prefix ui ci &amp;&amp; npm --prefix ui run build
 uv run vocagateway</code></pre>
           </article>
 

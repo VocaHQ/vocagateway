@@ -10,11 +10,9 @@ update would do.
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends
 from starlette.status import (
     HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
@@ -27,7 +25,6 @@ from app.cleanup import catalog
 from app.cleanup.base import MODE_CONSERVATIVE
 from app.cleanup.manager import CleanupManager, CleanupUpdate, preserve_implicit_model_selection
 from app.context import GatewayContext, GatewayContextDependency, require_token
-from app.fragments import cleanup as cleanup_fragment
 from app.schemas import (
     CleanupConfigResponse,
     CleanupConfigUpdateRequest,
@@ -37,40 +34,6 @@ from app.schemas import (
 )
 
 router = APIRouter(dependencies=[Depends(require_token)])
-EnabledForm = Annotated[bool, Form()]
-ModeForm = Annotated[str, Form()]
-ModelForm = Annotated[str, Form()]
-TimeoutForm = Annotated[float, Form()]
-IdleMinutesForm = Annotated[int, Form()]
-
-
-@dataclass
-class _CleanupForm:
-    """The settings form. Unlike the JSON contract, it always sends every field.
-
-    An unchecked checkbox is simply absent from a form post, so `False` here
-    means "the operator unticked it" rather than "leave it alone" — which is why
-    the two contracts are separate rather than shared.
-    """
-
-    mode: ModeForm = "conservative"
-    auto_language: ModelForm = ""
-    timeout_seconds: TimeoutForm = 5.0
-    idle_unload_minutes: IdleMinutesForm = 15
-    enabled: EnabledForm = False
-    idle_unload_enabled: EnabledForm = False
-
-    def as_request(self) -> CleanupConfigUpdateRequest:
-        return CleanupConfigUpdateRequest.model_validate(
-            {
-                "enabled": self.enabled,
-                "mode": self.mode,
-                "auto_language": self.auto_language,
-                "timeout_seconds": self.timeout_seconds,
-                "idle_unload_enabled": self.idle_unload_enabled,
-                "idle_unload_minutes": self.idle_unload_minutes,
-            }
-        )
 
 
 # Headroom over the artifact size for the staged download and the filesystem's
@@ -164,34 +127,6 @@ async def cleanup_models(ctx: GatewayContextDependency) -> list[CleanupModelEntr
     return admin_queries.cleanup_model_entries(ctx)
 
 
-@router.post("/ui/partials/cleanup/models/{model_id}", response_class=HTMLResponse)
-async def ui_install_cleanup_model(
-    model_id: str, ctx: GatewayContextDependency, manager: CleanupManagerDependency
-) -> HTMLResponse:
-    await download_cleanup_model(model_id, ctx, manager)
-    return _page(ctx, "Downloading. This page refreshes as it lands.")
-
-
-@router.delete("/ui/partials/cleanup/models/{model_id}", response_class=HTMLResponse)
-async def ui_delete_cleanup_model(
-    model_id: str, ctx: GatewayContextDependency, manager: CleanupManagerDependency
-) -> HTMLResponse:
-    await delete_cleanup_model(model_id, ctx, manager)
-    return _page(ctx, "Model deleted.")
-
-
-@router.post("/ui/partials/cleanup/warmup", response_class=HTMLResponse)
-async def ui_warm_cleanup(
-    ctx: GatewayContextDependency, manager: CleanupManagerDependency
-) -> HTMLResponse:
-    warmed = await manager.warmup()
-    return HTMLResponse(
-        cleanup_fragment.cleanup_status(
-            admin_queries.cleanup_config(ctx), _warmup_note(manager, warmed=warmed)
-        )
-    )
-
-
 @router.post("/v1/admin/cleanup/models/{model_id}/download", response_model=CleanupModelEntry)
 async def download_cleanup_model(
     model_id: str, ctx: GatewayContextDependency, manager: CleanupManagerDependency
@@ -224,76 +159,6 @@ async def delete_cleanup_model(
     except model_manager.DownloadInProgressError as error:
         raise errors.APIProblem(HTTP_409_CONFLICT, "download_in_progress", str(error)) from error
     return _entry(ctx, model_id)
-
-
-@router.get("/ui/partials/cleanup", response_class=HTMLResponse)
-async def ui_cleanup(ctx: GatewayContextDependency) -> HTMLResponse:
-    """The whole section, as the left-nav tab loads it."""
-    return _page(ctx)
-
-
-@router.get("/ui/partials/cleanup/library", response_class=HTMLResponse)
-async def ui_cleanup_library(ctx: GatewayContextDependency) -> HTMLResponse:
-    """Refresh downloads without replacing preview text or unsaved settings."""
-    return HTMLResponse(
-        cleanup_fragment.cleanup_library(admin_queries.cleanup_model_entries(ctx))
-        + cleanup_fragment.cleanup_status(admin_queries.cleanup_config(ctx), out_of_band=True)
-    )
-
-
-@router.get("/ui/partials/cleanup/status", response_class=HTMLResponse)
-async def ui_cleanup_status(ctx: GatewayContextDependency) -> HTMLResponse:
-    """Just the runtime status strip.
-
-    Swapping the whole page every two seconds during a load would clear whatever
-    someone had typed into the try-it box.
-    """
-    return HTMLResponse(cleanup_fragment.cleanup_status(admin_queries.cleanup_config(ctx)))
-
-
-@router.put("/ui/partials/cleanup/settings", response_class=HTMLResponse)
-async def ui_update_cleanup(
-    ctx: GatewayContextDependency,
-    manager: CleanupManagerDependency,
-    form: Annotated[_CleanupForm, Depends()],
-) -> HTMLResponse:
-    _apply(manager, form.as_request())
-    return _page(ctx, "Settings saved.")
-
-
-@router.put("/ui/partials/cleanup/select/{model_id}", response_class=HTMLResponse)
-async def ui_select_cleanup_model(
-    model_id: str, ctx: GatewayContextDependency, manager: CleanupManagerDependency
-) -> HTMLResponse:
-    """Choose which downloaded model does the correcting."""
-    selected = _known(model_id)
-    manager.configure(CleanupUpdate(model_id=model_id))
-    return _page(ctx, f"{selected.label} is now the cleanup model.")
-
-
-def _warmup_note(manager: CleanupManager, *, warmed: bool) -> str:
-    """What to tell the operator, which is not the same as whether it is ready.
-
-    A load that has only just started is neither a success nor a failure, and
-    reporting it as "could not be loaded" would send someone debugging a
-    working gateway.
-    """
-    if warmed:
-        return "Model loaded and ready."
-    if manager.loading:
-        return "Loading the model. This panel refreshes when it is ready."
-    return "The model could not be loaded."
-
-
-def _page(ctx: GatewayContext, message: str = "") -> HTMLResponse:
-    """The section, rebuilt from live state after every action."""
-    return HTMLResponse(
-        cleanup_fragment.cleanup_page(
-            admin_queries.cleanup_config(ctx),
-            admin_queries.cleanup_model_entries(ctx),
-            message=message,
-        )
-    )
 
 
 def _apply(manager: CleanupManager, body: CleanupConfigUpdateRequest) -> None:

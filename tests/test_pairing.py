@@ -12,7 +12,6 @@ from app.pairing import (
     encode_pairing_payload,
     is_ambient_lan_address,
     normalize_gateway_input,
-    primary_gateway_base_url,
     qr_ascii_for_payload,
     qr_svg_for_payload,
 )
@@ -107,11 +106,6 @@ def test_qr_ascii_is_multiline_and_dense() -> None:
     assert len(ascii_qr) > MINIMUM_QR_RENDER_LENGTH
     # Half-block / full-block glyphs from qrcode.print_ascii(invert=True).
     assert any(ch in ascii_qr for ch in ("█", "▀", "▄", "#", "*"))
-
-
-def test_primary_gateway_base_url_prefers_o_aaaaa(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(PUBLIC_URL_ENVIRONMENT_VARIABLE, "http://homelab.example:8765")
-    assert primary_gateway_base_url(DEFAULT_GATEWAY_PORT) == "http://homelab.example:8765"
 
 
 def test_default_pairing_url_prefers_saved_a(

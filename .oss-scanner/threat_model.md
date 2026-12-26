@@ -32,7 +32,6 @@ Untrusted input enters through:
 - `/v1/admin/*`: config, tokens, pairing (returns token plaintext and a QR SVG), models (download from
   pinned Hugging Face sources or a custom HTTPS `.bin`/`.gguf` URL), cleanup (starts a local `llama-server`),
   diagnostics.
-- `/ui/partials/*`: HTML fragments for the htmx WebUI, rendered with Jinja2 templates.
 - Audio decoding: uploaded bytes are written to the data dir and decoded by `ffmpeg`
   (`app/audio.py`, `asyncio.create_subprocess_exec`, no shell). The result goes to whisper.cpp
   (`whisper-cli` or a resident `whisper-server` on a private loopback port) or to a Python engine
@@ -45,7 +44,7 @@ Most important:
 - Authentication on every router (`app/context.py:require_token`, `token_is_valid`, the WebSocket checks in
   `app/routes/streaming.py`), and the token store (`app/tokens.py`): bypasses, timing leaks, revoked tokens
   still working, plaintext leaking into logs, diagnostics bundles, or `/v1/admin/status`.
-- The WebUI against a browser-based attacker: XSS in Jinja2 templates or htmx partials (model names,
+- The WebUI against a browser-based attacker: XSS in the Next.js interface in `ui/` (model names,
   token labels, transcripts and error strings are all attacker-influenced), CSRF, DNS rebinding.
 - File system safety: session IDs, model IDs, custom model filenames, archive members, and HF listing paths
   must never escape `VOCAGATEWAY_DATA_DIR` / `VOCAGATEWAY_MODELS_DIR`.

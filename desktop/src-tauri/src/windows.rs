@@ -273,7 +273,7 @@ fn opens_outside(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https" | "mailto")
 }
 
-/// Puts the token where the web UI (ui/lib/api.ts, app/webui/app.js) and the app's
+/// Puts the token where the web UI (ui/lib/api.ts) and the app's
 /// page (desktop/ui/api.js) look for it, before their own scripts run. The origin
 /// check keeps it from any other page.
 fn sign_in_script(url: &Url, token: &str) -> String {

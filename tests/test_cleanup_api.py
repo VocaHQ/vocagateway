@@ -287,16 +287,6 @@ def replace_settings(settings: Settings, **changes: Any) -> Settings:
     return replace(settings, **changes)
 
 
-async def test_the_settings_page_renders_transcripts_as_text(gateway: Any) -> None:
-    client, app = gateway
-    enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
-    body = (await client.get("/ui/partials/cleanup", headers=AUTH)).text
-    assert "Transcript cleanup" in body
-    assert "fixes grammar and punctuation after speech" in " ".join(body.split())
-    # The caveat about recognition errors is not optional wording.
-    assert "never sees your audio" in " ".join(body.split())
-
-
 @pytest.mark.parametrize("host_os", ["Darwin", "Linux"])
 async def test_diagnostics_carry_the_cleanup_block_and_no_text(
     gateway: Any, monkeypatch: pytest.MonkeyPatch, host_os: str
@@ -639,37 +629,6 @@ async def test_clearing_the_auto_language_is_distinct_from_leaving_it_alone(
     assert (await client.get(CLEANUP_CONFIG, headers=AUTH)).json()["auto_language"] == ""
 
 
-async def test_the_cleanup_section_explains_what_each_control_does(gateway: Any) -> None:
-    """A control named "Mode" with options "Conservative" and "Off" explains nothing."""
-    client, app = gateway
-    enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
-    body = _flattened(await client.get("/ui/partials/cleanup", headers=AUTH))
-    assert "Conservative (recommended)" in body
-    for explanation in (
-        "Conservative fixes grammar and punctuation.",
-        "If cleanup takes longer, keep the standard transcript.",
-        "The next correction reloads the model.",
-        "Choose a text model to run alongside your speech model",
-    ):
-        assert explanation in body
-
-
-async def test_the_setup_checklist_names_the_step_that_is_not_done(gateway: Any) -> None:
-    """Four preconditions share one symptom: the transcript comes back unchanged.
-
-    Listing them turns "it does nothing" into "step four is not done".
-    """
-    client, app = gateway
-    enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
-    stranded = _flattened(await client.get("/ui/partials/cleanup", headers=AUTH))
-    assert "A runtime to run it" in stranded
-    assert "come back uncorrected. Set one below" in stranded
-    await client.put(CLEANUP_CONFIG, json={"auto_language": "en"}, headers=AUTH)
-    covered = _flattened(await client.get("/ui/partials/cleanup", headers=AUTH))
-    assert "come back uncorrected. Set one below" not in covered
-    assert "corrected as en" in covered
-
-
 async def test_a_missing_runtime_is_reported_on_the_dashboard_and_the_checklist(
     settings: Settings,
 ) -> None:
@@ -690,13 +649,11 @@ async def test_a_missing_runtime_is_reported_on_the_dashboard_and_the_checklist(
         assert tile["path"] is None
         assert "VOCAGATEWAY_CLEANUP_BINARY" in tile["install_hint"]
 
-        page = _flattened(await client.get("/ui/partials/cleanup", headers=AUTH))
-        assert f"No llama-server found. {tile['install_hint']}" in page
-
         # Where the gateway looked is the operator's business and nobody
         # else's: the configured path reaches the dashboard tile and stops
         # there, never the cleanup block a diagnostics bundle carries.
         cleanup = (await client.get(CLEANUP_CONFIG, headers=AUTH)).json()
+        assert cleanup["runtime_hint"] == tile["install_hint"]
         assert "/nonexistent" not in json.dumps(cleanup)
 
 
@@ -744,31 +701,12 @@ async def test_an_operator_run_endpoint_is_not_asked_for_a_local_runtime(
         assert tile["available"] is False
         assert "VOCAGATEWAY_CLEANUP_ENDPOINT" in tile["install_hint"]
 
-        page = _flattened(await client.get("/ui/partials/cleanup", headers=AUTH))
-        assert "Using the cleanup server you configured" in page
-        assert "No llama-server found" not in page
-        # The pill has to agree with the checklist beside it: a card reading
-        # "Not available" above four ticked steps helps nobody.
-        assert "Not available" not in page
         assert (await client.get(CLEANUP_CONFIG, headers=AUTH)).json()["state"] == "ready"
 
 
 async def _runtime_tile(client: httpx.AsyncClient) -> Any:
     payload = (await client.get("/v1/admin/status", headers=AUTH)).json()
     return next(item for item in payload["dependencies"] if item["name"] == "llama.cpp server")
-
-
-def _flattened(response: Any) -> str:
-    """Body with runs of whitespace collapsed, so a wrapped sentence still matches."""
-    return " ".join(response.text.split())
-
-
-async def test_the_mic_test_offers_a_before_and_after_with_a_legend(gateway: Any) -> None:
-    client, _ = gateway
-    body = (await client.get("/ui/partials/test", headers=AUTH)).text
-    assert 'id="test-original-block"' in body
-    assert 'class="diff-legend"' in body
-    assert 'id="test-cleanup-warning"' in body
 
 
 async def test_the_preview_corrects_supplied_text_without_a_recording(gateway: Any) -> None:
@@ -822,68 +760,22 @@ async def test_the_preview_refuses_an_empty_or_oversized_body(gateway: Any) -> N
 async def test_selecting_a_model_from_the_library_does_not_reset_other_settings(
     gateway: Any,
 ) -> None:
-    """The card's button and the settings form write to the same partial update."""
+    """An update carries only what changed, so the rest must survive it."""
     client, app = gateway
     manager = enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
     await client.put(
         CLEANUP_CONFIG, json={"timeout_seconds": 8, "auto_language": "en"}, headers=AUTH
     )
-    await client.put(f"/ui/partials/cleanup/select/{CLEANUP_MODEL_ID}", headers=AUTH)
+    await client.put(CLEANUP_CONFIG, json={"model_id": CLEANUP_MODEL_ID}, headers=AUTH)
     assert manager.runtime_config.cleanup_model == CLEANUP_MODEL_ID
     assert manager.runtime_config.cleanup_timeout_seconds == 8
     assert manager.runtime_config.cleanup_auto_language == "en"
-
-
-async def test_saving_settings_does_not_clear_the_selected_model(gateway: Any) -> None:
-    """The form no longer carries the model, so it must not blank it either."""
-    client, app = gateway
-    manager = enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
-    await client.put(
-        "/ui/partials/cleanup/settings",
-        data={"mode": "conservative", "timeout_seconds": "5", "idle_unload_minutes": "15"},
-        headers=AUTH,
-    )
-    assert manager.runtime_config.cleanup_model == CLEANUP_MODEL_ID
-
-
-async def test_cleanup_library_refresh_is_authenticated_and_isolated(gateway: Any) -> None:
-    client, _ = gateway
-    url = "/ui/partials/cleanup/library"
-    assert (await client.get(url)).status_code == HTTP_401_UNAUTHORIZED
-    response = await client.get(url, headers=AUTH)
-    assert response.status_code == HTTP_200_OK
-    assert 'id="cleanup-library"' in response.text
-    assert 'hx-swap-oob="outerHTML"' in response.text
-    assert 'id="cleanup-try-input"' not in response.text
-    assert 'id="cleanup-settings"' not in response.text
-
-
-async def test_cleanup_library_polls_only_while_downloading(
-    gateway: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from app import admin_queries
-
-    client, app = gateway
-    entries = admin_queries.cleanup_model_entries(app.state.ctx)
-    monkeypatch.setattr(admin_queries, "cleanup_model_entries", lambda ctx: entries)
-    entries[0].state = "downloading"
-    entries[0].progress = 0.42
-    response = await client.get("/ui/partials/cleanup/library", headers=AUTH)
-    assert 'hx-trigger="every 2s"' in response.text
-    assert 'aria-valuenow="42"' in response.text
-    entries[0].state = "installed"
-    response = await client.get("/ui/partials/cleanup/library", headers=AUTH)
-    assert 'hx-trigger="every 2s"' not in response.text
-    assert "Use this model" in response.text
-    assert 'hx-select="#cleanup-page"' in response.text
 
 
 async def test_preview_remains_available_when_cleanup_default_is_off(gateway: Any) -> None:
     client, app = gateway
     manager = enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
     manager.runtime_config.cleanup_mode = "off"
-    response = await client.get("/ui/partials/cleanup", headers=AUTH)
-    assert 'id="cleanup-try-input"' in response.text
     preview = await client.post(
         "/v1/admin/cleanup/preview", json={"text": SPOKEN, "language": "en"}, headers=AUTH
     )
@@ -891,18 +783,11 @@ async def test_preview_remains_available_when_cleanup_default_is_off(gateway: An
     assert manager.runtime_config.cleanup_mode == "off"
 
 
-async def test_header_cleanup_status_and_activity(gateway: Any) -> None:
+async def test_a_cleanup_is_counted_in_the_status(gateway: Any) -> None:
     client, app = gateway
-    assert (await client.get("/ui/partials/cleanup/pill")).status_code == HTTP_401_UNAUTHORIZED
     enable_cleanup(app, FakeCleanupRuntime(CORRECTED))
-    pill = await client.get("/ui/partials/cleanup/pill", headers=AUTH)
-    assert 'data-open-tab="cleanup"' in pill.text
-    assert "Ready" in pill.text
     await client.post(
         "/v1/admin/cleanup/preview", json={"text": SPOKEN, "language": "en"}, headers=AUTH
     )
-    response = await client.get("/ui/partials/operations", headers=AUTH)
-    assert 'aria-label="Cleanup statistics"' in response.text
-    assert "Cleaned up" in response.text
     status = (await client.get("/v1/admin/status", headers=AUTH)).json()
     assert status["metrics"]["cleanup_applied"] == 1

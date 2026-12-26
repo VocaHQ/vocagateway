@@ -30,7 +30,7 @@ what to choose, how to keep it running, and how the phone reaches it.
 | Performance | Recommended on Mac; no Linux VM | No container overhead on Linux | Slightly more isolation cost; strong for CUDA images |
 | Portability | macOS LaunchAgent | systemd user unit | Reproducible across supported Linux architectures |
 | Persistence | Files below `~/.local/share/vocagateway` | Same as native macOS | Named volume mounted at `/data` |
-| Updates | Pull code, `uv sync`, restart LaunchAgent | Pull code, `uv sync`, restart systemd unit | Pull/build image and recreate the service |
+| Updates | Pull code, `uv sync`, `just ui`, restart LaunchAgent | Pull code, `uv sync`, `just ui`, restart systemd unit | Pull/build image and recreate the service |
 
 ### Recommendation
 
@@ -63,6 +63,7 @@ Python packages in `pyproject.toml` / `uv.lock` are installed by `uv sync` or
 | --- | --- | --- |
 | Python 3.12+ and uv | Every native deployment | Native quick starts below |
 | FFmpeg | Every engine; normalizes recordings | `brew install ffmpeg` or `sudo apt install ffmpeg` |
+| Node.js 22.18+ | Building the WebUI on a **native** install; not needed to run it | `brew install node`, or [nodejs.org](https://nodejs.org/) |
 | `whisper-cli` | Selecting `whisper.cpp` | Homebrew `whisper-cpp`, or an upstream native build |
 | `whisper-server` | Keeping `whisper.cpp` resident | Same whisper.cpp build as `whisper-cli`; optional fallback to CLI |
 | `whisperkit-cli` | Standalone WhisperKit on macOS | `brew install whisperkit-cli` |
@@ -74,9 +75,11 @@ Run `just doctor` to check the host tools.
 ### Install and run
 
 ```sh
-# ffmpeg (required), WhisperKit CLI, and the whisper.cpp CLI
-brew install ffmpeg whisperkit-cli whisper-cpp
+# ffmpeg (required), Node.js for the WebUI build, WhisperKit CLI, and the whisper.cpp CLI
+brew install ffmpeg node whisperkit-cli whisper-cpp
 uv sync --all-groups --extra engines --extra apple
+npm --prefix ui ci
+npm --prefix ui run build
 uv run vocagateway
 ```
 
@@ -112,8 +115,11 @@ or gateway executable.
 ```sh
 # Debian / Ubuntu example
 sudo apt install ffmpeg
+# Node.js 22.18+ builds the WebUI: https://nodejs.org/
 # https://docs.astral.sh/uv/ — curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync --all-groups --extra engines
+npm --prefix ui ci
+npm --prefix ui run build
 uv run vocagateway
 ```
 

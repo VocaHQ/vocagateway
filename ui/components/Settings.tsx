@@ -156,7 +156,6 @@ function ThisBrowser() {
           URL.revokeObjectURL(link.href);
         }, "Diagnostics downloaded.")}>Download diagnostics</button>
         <button type="button" className="quiet" onClick={() => { token.clear(); location.reload(); }}>Forget the token</button>
-        <a href="/classic">Open the classic interface</a>
       </div>
     </Card>
   );

@@ -19,7 +19,6 @@ APPLE_SILICON = sys.platform == "darwin" and os.uname().machine == "arm64"
 
 # app/ resolves these relative to its own __file__.
 datas = [
-    (str(ROOT / "app" / "templates"), "app/templates"),
     (str(ROOT / "app" / "webui"), "app/webui"),
     (str(ROOT / "desktop" / "ui"), "ui"),
     (str(ROOT / "app" / "model_pins.json"), "app"),

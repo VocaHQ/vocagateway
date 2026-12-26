@@ -64,7 +64,7 @@ jobs:
 
       # Everything below is what a laptop build was being used to check by hand.
       # It catches the failures a successful `docker build` does not: a backend that is present but never loaded, a
-      # wheel that is missing its templates, a container that cannot start under
+      # wheel that is missing the web interface, a container that cannot start under
       # the hardening compose applies.
       - name: Check ggml loads a CPU backend variant
         run: |
@@ -133,8 +133,8 @@ jobs:
           fi
 
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:18765/health/live
-          # The WebUI renders Jinja templates from the installed wheel, so a 200
-          # here is what proves the non-editable install carried app/templates.
+          # The gateway answers 503 here without the built interface, so a 200
+          # is what proves the non-editable install carried app/webui/dist.
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:18765/
 
       - name: Container logs

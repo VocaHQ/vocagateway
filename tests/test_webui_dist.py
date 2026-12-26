@@ -1,8 +1,10 @@
-"""Serving the built Next.js interface, and the classic one without it."""
+"""Serving the built Next.js interface, and what a checkout without it says."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -17,6 +19,8 @@ from app.model_vendors import vendor_name
 HTTP_OK = 200
 HTTP_BAD_REQUEST = 400
 HTTP_NOT_FOUND = 404
+HTTP_SERVICE_UNAVAILABLE = 503
+ROOT = Path(__file__).resolve().parents[1]
 MODERN_PAGE = "<!DOCTYPE html><title>modern</title>"
 CACHE_CONTROL = "cache-control"
 ADDRESSES_PATH = "/v1/admin/pairing/addresses"
@@ -52,19 +56,49 @@ async def test_built_interface_is_served_with_the_same_protection(
 
 
 @pytest.mark.usefixtures("built_page")
-async def test_classic_interface_stays_reachable(client: httpx.AsyncClient) -> None:
-    response = await client.get("/classic")
-    assert "htmx.min.js" in response.text
-    assert response.headers[CACHE_CONTROL] == "no-store"
+async def test_the_page_is_public_and_carries_the_security_headers(
+    client: httpx.AsyncClient,
+) -> None:
+    response = await client.get("/")
+    assert response.status_code == HTTP_OK
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "microphone=(self)"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
 
-async def test_checkout_without_a_build_serves_the_classic_interface(
+async def test_checkout_without_a_build_says_how_to_make_one(
     client: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(main, "WEBUI_DIST_DIR", tmp_path / "never-built")
     response = await client.get("/")
-    assert response.status_code == HTTP_OK
-    assert "htmx.min.js" in response.text
+    # An error status, so a health check or a smoke test notices a bad package.
+    assert response.status_code == HTTP_SERVICE_UNAVAILABLE
+    assert "npm --prefix ui run build" in response.text
+    assert response.headers[CACHE_CONTROL] == "no-store"
+
+
+async def test_every_file_the_page_names_outside_the_build_exists() -> None:
+    sources = [*(ROOT / "ui" / "app").glob("*.tsx"), *(ROOT / "ui" / "components").glob("*.tsx")]
+    sources += [main.WEBUI_DIR / "theme-boot.js", main.WEBUI_DIR / "swagger" / "index.html"]
+    named = set(
+        re.findall(r'"/assets/([^"]+)"', "".join(path.read_text("utf-8") for path in sources))
+    )
+    assert named
+    assert [name for name in named if not (main.WEBUI_DIR / name).is_file()] == []
+
+
+@pytest.mark.parametrize(("debug", "status"), [(True, HTTP_OK), (False, HTTP_NOT_FOUND)])
+async def test_api_docs_are_served_only_in_debug(
+    settings: Settings, debug: bool, status: int
+) -> None:
+    app = main.create_app(replace(settings, debug=debug), normalizer=FakeNormalizer())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.get("/docs")
+    assert response.status_code == status
+    assert ("/assets/swagger/docs-init.js" in response.text) is debug
 
 
 async def test_missing_hashed_asset_is_not_cached_for_a_year(client: httpx.AsyncClient) -> None:

@@ -127,8 +127,10 @@ Linux and in containers both engines are hidden from the WebUI picker, and
 selecting one through the API is rejected with `422 invalid_engine`.
 
 ```sh
-brew install ffmpeg whisperkit-cli whisper-cpp
+brew install ffmpeg node whisperkit-cli whisper-cpp
 uv sync --all-groups --extra engines --extra apple
+npm --prefix ui ci
+npm --prefix ui run build
 uv run vocagateway
 ```
 
@@ -156,7 +158,8 @@ the model resident in that worker instead of reloading it for every clip; see
 
 ## Native Linux quick start
 
-Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), and FFmpeg on the host.
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), FFmpeg, and
+[Node.js](https://nodejs.org/) 22.18+ (to build the WebUI) on the host.
 
 Run `just doctor` to check available host tools.
 
@@ -166,6 +169,8 @@ sudo apt install ffmpeg
 # Install uv if needed: curl -LsSf https://astral.sh/uv/install.sh | sh
 
 uv sync --all-groups --extra engines
+npm --prefix ui ci
+npm --prefix ui run build
 uv run vocagateway
 ```
 
@@ -406,8 +411,7 @@ just ui
 ```
 
 Node.js is needed only for that build, never to run the gateway. Without a build,
-the gateway serves the earlier HTMX interface at `/`. That interface also stays
-available at `/classic`.
+the API works and `/` answers `503` with these instructions.
 
 The authenticated WebUI provides:
 
