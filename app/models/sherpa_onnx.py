@@ -28,6 +28,9 @@ PCM_SAMPLE_SCALE = 32_768.0
 CPU_DEVICE = "cpu"
 AUTO_LANGUAGE = "auto"
 LANGUAGE_TAG_SEPARATOR = "-"
+# A streaming model writes a word only once it has heard some way past it, so a
+# recording that ends with the speech loses its last word. Longer gains nothing.
+TRAILING_SILENCE_SECONDS = 0.66
 NEMOTRON_MODEL_KEY = "nemotron-3.5-asr-streaming-0.6b-320ms-int8"
 NEMOTRON_LANGUAGE_TAG = re.compile(r"\s*<([a-z]{2,3}(?:-[A-Z]{2})?)>\s*$")
 NEMOTRON_LANGUAGE_LOCALES = MappingProxyType(
@@ -257,6 +260,7 @@ class _SherpaOnnxStreamAdapter:
         self._completed_lines: list[_SherpaOnnxStreamAdapter] = []
         self._next_line_id = 0
         self._last_partial = ""
+        self._sample_rate = 0
         self.line_id = line_id
         self.text = text
         self.line = self
@@ -266,6 +270,7 @@ class _SherpaOnnxStreamAdapter:
         self.detected_language: str | None = None
 
     def add_audio(self, samples: list[float], sample_rate: int) -> None:
+        self._sample_rate = sample_rate
         self._stream.accept_waveform(sample_rate, samples)
         self._drain()
 
@@ -282,7 +287,7 @@ class _SherpaOnnxStreamAdapter:
         self._listener = listener
 
     def stop(self) -> _SherpaOnnxStreamAdapter:
-        self._stream.input_finished()
+        _finish_stream(self._stream, self._sample_rate)
         self._drain()
         trailing = self._clean_text(str(self._recognizer.get_result(self._stream)))
         if trailing:
@@ -638,6 +643,14 @@ def _decode_wave(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> 
     return _timed_outcome(str(reported.text).strip(), reported, policy)
 
 
+def _finish_stream(stream: Any, sample_rate: int) -> None:
+    """End a stream with enough silence for its last word to be written."""
+    silence = list(map(float, bytes(int(sample_rate * TRAILING_SILENCE_SECONDS))))
+    if silence:
+        stream.accept_waveform(sample_rate, silence)
+    stream.input_finished()
+
+
 def _decode_wave_online(
     recognizer: Any, audio_path: Path, policy: _LanguagePolicy
 ) -> EngineTranscription:
@@ -645,7 +658,7 @@ def _decode_wave_online(
     stream = recognizer.create_stream()
     _set_stream_language(stream, policy.language, preserve_locale=policy.preserve_locale)
     stream.accept_waveform(sample_rate, floats)
-    stream.input_finished()
+    _finish_stream(stream, sample_rate)
     while recognizer.is_ready(stream):
         recognizer.decode_stream(stream)
     text = str(recognizer.get_result(stream)).strip()
