@@ -144,7 +144,7 @@ function Reference() {
       <p><code>POST /v1/audio/speech</code> takes JSON.</p>
       <dl className="facts">
         <dt><code>input</code></dt><dd>Required. Up to 4,096 characters.</dd>
-        <dt><code>voice</code></dt><dd><code>F1</code> to <code>F5</code> or <code>M1</code> to <code>M5</code>. Leave it out for the default voice.</dd>
+        <dt><code>voice</code></dt><dd>A voice from <code>GET /v1/audio/voices</code>. Leave it out for the default voice.</dd>
         <dt><code>language</code></dt><dd>A code such as <code>en</code> or <code>hi</code>. Leave it out to work it out from the text.</dd>
         <dt><code>response_format</code></dt><dd><code>mp3</code> is the default. Also <code>opus</code>, <code>aac</code>, <code>flac</code>, <code>wav</code> and <code>pcm</code>.</dd>
         <dt><code>speed</code></dt><dd>0.25 to 4. The default is 1.</dd>

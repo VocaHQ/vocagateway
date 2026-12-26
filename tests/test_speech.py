@@ -3,28 +3,35 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
 import threading
 import wave
+from array import array
 from collections.abc import AsyncIterator
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import httpx
 import pytest
 from conftest import TOKEN, FakeEngine, FakeNormalizer
 from fastapi import FastAPI
 
+from app import system
 from app.config import Settings
 from app.errors import APIProblem, SpeechProcessError
 from app.main import create_app
 from app.model_manager import DownloadCancelled, _DownloadHandle
 from app.runtime_config import RuntimeConfig
 from app.speech import manager as speech_manager
-from app.speech.catalog import MARKER_FILE, SUPERTONIC, SpeechModel, Voice
+from app.speech.catalog import MARKER_FILE, PHONON, SUPERTONIC, SpeechModel, Voice
 from app.speech.encoding import FORMATS, encode
 from app.speech.engine import Speech
 from app.speech.manager import IDLE_SECONDS, SpeechManager, SpeechRequest
+from app.speech.phonon import PhononSpeechEngine
 from app.speech.pieces import split
+from app.speech.runtimes import runtime_problem
 
 SPEECH_PATH = "/v1/audio/speech"
 VOICES_PATH = "/v1/audio/voices"
@@ -78,8 +85,8 @@ def speech_app(
     settings: Settings, voice_engine: FakeSpeechEngine, monkeypatch: pytest.MonkeyPatch
 ) -> FastAPI:
     # CI installs no engines.
-    for module in ("app.speech.manager", "app.routes.admin_speech", "app.routes.capabilities"):
-        monkeypatch.setattr(f"{module}.runtime_available", lambda: True)
+    for module in ("app.speech.manager", "app.routes.admin_speech"):
+        monkeypatch.setattr(f"{module}.runtime_problem", lambda _model: None)
     app = create_app(settings, engine=FakeEngine(), normalizer=FakeNormalizer())
     manager: SpeechManager = app.state.ctx.speech
     manager._engine_factory = lambda _path, _model: voice_engine
@@ -113,7 +120,7 @@ def install(manager: SpeechManager, model: SpeechModel = SUPERTONIC) -> Path:
 
 
 def request(text: str = "Hello") -> SpeechRequest:
-    return SpeechRequest(text, SUPERTONIC.voices[0], None, "wav", 1)
+    return SpeechRequest(SUPERTONIC, text, SUPERTONIC.voices[0], None, "wav", 1)
 
 
 async def spoken(manager: SpeechManager, wanted: SpeechRequest) -> bytes:
@@ -374,7 +381,7 @@ async def test_the_first_sound_does_not_wait_for_the_rest(
     manager: SpeechManager, voice_engine: FakeSpeechEngine, response_format: str
 ) -> None:
     voice_engine.hold_on = "second"
-    wanted = SpeechRequest(LONG_TEXT, SUPERTONIC.voices[0], None, response_format, 1)
+    wanted = SpeechRequest(SUPERTONIC, LONG_TEXT, SUPERTONIC.voices[0], None, response_format, 1)
     audio = await asyncio.wait_for(manager.speak(wanted, still_here), WAIT_SECONDS / 2)
     chunks = aiter(audio)
     assert await anext(chunks)
@@ -486,3 +493,181 @@ def test_the_silence_around_a_piece_is_trimmed() -> None:
     trimmed = Speech(silence + ONE_SECOND.samples + silence, RATE).trimmed()
     assert len(trimmed.samples) / 2 / RATE == pytest.approx(1.4, abs=0.01)
     assert ONE_SECOND.trimmed() == ONE_SECOND
+
+
+@pytest.fixture
+def both_models(manager: SpeechManager) -> SpeechManager:
+    install(manager, PHONON)
+    return manager
+
+
+HINDI = "नमस्ते, कैसे हैं आप?"
+
+
+@pytest.mark.parametrize(
+    ("asked", "voice"),
+    [
+        ({"input": "Hello"}, "Harper"),
+        ({"input": "Hello", "voice": "alloy", "model": "tts-1"}, "Harper"),
+        ({"input": "Hello", "voice": "hugh"}, "Hugh"),
+        # Phonon speaks only English, so the other model takes over.
+        ({"input": "Bonjour", "language": "fr"}, "F1"),
+        ({"input": HINDI}, "F1"),
+        ({"input": "Hello", "voice": "M2"}, "M2"),
+        ({"input": "Hello", "model": SUPERTONIC.id}, "F1"),
+        ({"input": "2026"}, "Harper"),
+    ],
+)
+async def test_the_model_that_can_do_it_speaks(
+    speech_client: httpx.AsyncClient,
+    both_models: SpeechManager,
+    voice_engine: FakeSpeechEngine,
+    asked: dict[str, str],
+    voice: str,
+) -> None:
+    both_models.runtime_config.speech_model = PHONON.id
+    response = await speech_client.post(SPEECH_PATH, json=asked)
+    assert response.status_code == httpx.codes.OK
+    assert [call[1] for call in voice_engine.calls] == [voice]
+
+
+@pytest.mark.parametrize(
+    ("asked", "code"),
+    [
+        ({"input": HINDI, "voice": "Harper"}, "language_unsupported"),
+        ({"input": HINDI, "model": PHONON.id}, "language_unsupported"),
+        ({"input": "Hello", "voice": "F1", "model": PHONON.id}, "invalid_voice"),
+        ({"input": "Hello", "model": "speech:other"}, "unknown_model"),
+    ],
+)
+async def test_a_named_voice_or_model_is_never_replaced(
+    speech_client: httpx.AsyncClient,
+    both_models: SpeechManager,
+    voice_engine: FakeSpeechEngine,
+    asked: dict[str, str],
+    code: str,
+) -> None:
+    response = await speech_client.post(SPEECH_PATH, json=asked)
+    assert response.json()["error"]["code"] == code
+    assert not voice_engine.calls
+
+
+async def test_another_installed_model_can_become_the_default(
+    speech_client: httpx.AsyncClient, both_models: SpeechManager, settings: Settings
+) -> None:
+    listed = (await speech_client.get(VOICES_PATH)).json()
+    # Downloading a second model changes nothing by itself.
+    assert (listed["model"], listed["models"]) == (SUPERTONIC.id, [SUPERTONIC.id, PHONON.id])
+    choice = {"model": PHONON.id, "voice": "hugh"}
+    chosen = (await speech_client.put("/v1/admin/speech/voice", json=choice)).json()
+    assert (chosen["model"], chosen["default_voice"]) == (PHONON.id, "Hugh")
+    assert RuntimeConfig.load(settings.config_path).speech_model == PHONON.id
+    entries = (await speech_client.get(MODELS_PATH)).json()
+    assert [entry["id"] for entry in entries if entry["default"]] == [PHONON.id]
+    removed = await speech_client.delete(f"{MODELS_PATH}/{PHONON.id}")
+    assert not removed.json()["default"]
+    assert (await speech_client.get(VOICES_PATH)).json()["model"] == SUPERTONIC.id
+
+
+async def test_a_model_this_processor_cannot_run_is_not_used(
+    speech_client: httpx.AsyncClient, both_models: SpeechManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.speech.runtimes.importlib_util.find_spec", lambda _name: object())
+    monkeypatch.setattr("app.system.lacks_avx2", lambda: True)
+    for module in ("app.speech.manager", "app.routes.admin_speech"):
+        monkeypatch.setattr(f"{module}.runtime_problem", runtime_problem)
+    both_models.runtime_config.speech_model = PHONON.id
+    assert both_models.installed() == [SUPERTONIC]
+    entry = (await speech_client.get(MODELS_PATH)).json()[1]
+    assert not entry["runtime_available"]
+    assert "AVX2" in entry["runtime_problem"]
+
+
+@pytest.mark.parametrize(
+    ("machine", "cpuinfo", "lacking"),
+    [
+        ("x86_64", "flags : sse4_2 avx", True),
+        ("x86_64", "flags : avx avx2 fma", False),
+        ("aarch64", "Features : asimd", False),
+    ],
+)
+def test_avx2_is_looked_for_on_x86(
+    monkeypatch: pytest.MonkeyPatch, machine: str, cpuinfo: str, lacking: bool
+) -> None:
+    monkeypatch.setattr("app.system.sys.platform", "linux")
+    monkeypatch.setattr("app.system.platform.machine", lambda: machine)
+    monkeypatch.setattr("app.system._HostDetector._linux_cpuinfo", lambda: cpuinfo)
+    assert system.lacks_avx2() is lacking
+
+
+class FakeStream(list[Any]):
+    def __enter__(self) -> FakeStream:
+        return self
+
+    def __exit__(self, *_error: object) -> None:
+        """Nothing to close."""
+
+
+class FakePhonon:
+    sample_rate = 24_000
+
+    def __init__(self, root: str, **options: str) -> None:
+        self.voices: dict[str, str] = {}
+        self.options = options
+
+    def add_voice(self, name: str, path: str) -> None:
+        self.voices[name] = path
+
+    def stream(self, _text: str, *, voice: str) -> FakeStream:
+        # An unknown name would be looked for online.
+        assert voice in self.voices
+        return FakeStream([FakeSamples(), FakeSamples()])
+
+
+class FakeSamples:
+    """The few numpy methods used; CI installs no numpy."""
+
+    def clip(self, _low: int, _high: int) -> FakeSamples:
+        return self
+
+    def __mul__(self, _scale: int) -> FakeSamples:
+        return self
+
+    def astype(self, _kind: str) -> array[int]:
+        return array("h", [1, 2])
+
+
+def test_phonon_speaks_with_its_own_voices(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake = SimpleNamespace(TTS=FakePhonon, set_num_threads=lambda _count: None)
+    monkeypatch.setitem(sys.modules, "ptts", fake)
+    engine = PhononSpeechEngine(tmp_path, PHONON)
+    speech = engine.speak("Hello", PHONON.voices[0], None, threading.Event())
+    assert speech == Speech(array("h", [1, 2, 1, 2]).tobytes(), 24_000)
+    assert set(engine._runtime.voices) == {voice.id for voice in PHONON.voices}
+    assert engine._runtime.options["device"] == "cpu"
+    cancelled = threading.Event()
+    cancelled.set()
+    assert not engine.speak("Hello", PHONON.voices[0], None, cancelled).samples
+
+
+async def test_every_file_of_a_model_is_checked(
+    speech_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models = speech_app.state.ctx.speech.models
+    asked: dict[str, tuple[str, str]] = {}
+
+    def fetch(url: str, target: Path, _state: object, _stop: object, name: str, sha: str) -> None:
+        asked[name] = (url, sha)
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(name)
+
+    monkeypatch.setattr("app.speech.downloads._download_file", fetch)
+    models.start_download(PHONON.id)
+    await models._downloads[PHONON.id].task
+    assert models.download_state(PHONON.id).status == "completed"
+    root = models.installed_path(PHONON.id)
+    assert (root / "voices" / "Harper.safetensors").is_file()
+    assert asked == {Path(entry.name).name: (entry.url, entry.sha256) for entry in PHONON.files}
+    # A branch name in a link would let the file change under its digest.
+    assert all("/resolve/main/" not in url for url, _sha in asked.values())
+    assert {len(sha) for _url, sha in asked.values()} == {64}

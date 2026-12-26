@@ -39,6 +39,8 @@ MAXIMUM_THREADS_PER_CORE = 2
 # have the bandwidth to use every core.
 CORTEX_A76_CPU_PART = "0xd0b"
 CORTEX_A76_ONNX_THREADS = 2
+# PF_AVX2_INSTRUCTIONS_AVAILABLE, for IsProcessorFeaturePresent.
+_WINDOWS_AVX2 = 40
 
 # Engines that cannot run on every host, and the requirement the WebUI shows.
 # The desktop-app adapters are the strictest: Handy ships for macOS, and VocaMac
@@ -534,6 +536,15 @@ class _AmdGpus:
 
 class _HostDetector:
     @classmethod
+    def lacks_avx2(cls) -> bool:
+        """True on an x86 processor where a build that needs AVX2 would crash."""
+        if platform.machine().lower() not in {"x86_64", "amd64"} or sys.platform == "darwin":
+            return False
+        if sys.platform == "win32":
+            return not _windows_kernel().IsProcessorFeaturePresent(_WINDOWS_AVX2)
+        return "AVX2" not in cls._cpu_features(is_mac=False)
+
+    @classmethod
     def detect(
         cls,
         *,
@@ -637,6 +648,7 @@ class _HostDetector:
 detect_system = _HostDetector.detect
 inference_thread_count = _CpuSets.inference_threads
 onnx_thread_count = _CpuSets.onnx_threads
+lacks_avx2 = _HostDetector.lacks_avx2
 engine_requirement = _EngineHost.requirement
 engine_runs_on = _EngineHost.runs_on
 engine_runs_here = _EngineHost.runs_here
