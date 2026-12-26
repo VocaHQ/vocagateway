@@ -14,9 +14,11 @@ from starlette import status
 
 from app import config, errors, model_manager, runtime_config
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, Voice
+from app.speech.downloads import SpeechModelManager
 from app.speech.encoding import encode
-from app.speech.engine import SherpaSpeechEngine, Speech, SpeechEngine, runtime_available
+from app.speech.engine import Speech, SpeechEngine
 from app.speech.pieces import split
+from app.speech.runtimes import create_engine, runtime_problem
 
 IDLE_SECONDS = 600
 _DISCONNECT_POLL_SECONDS = 0.25
@@ -27,6 +29,7 @@ type EngineFactory = Callable[[Path, SpeechModel], SpeechEngine]
 
 @dataclass(frozen=True, slots=True)
 class SpeechRequest:
+    model: SpeechModel
     text: str
     voice: Voice
     language: str | None
@@ -79,7 +82,7 @@ class SpeechManager:
         settings: config.Settings,
         models: model_manager.ModelManager,
         run_config: runtime_config.RuntimeConfig,
-        engine_factory: EngineFactory = SherpaSpeechEngine,
+        engine_factory: EngineFactory = create_engine,
     ) -> None:
         self.settings = settings
         self.models = models
@@ -92,18 +95,25 @@ class SpeechManager:
         self._in_line = 0
         self._last_used = time.monotonic()
 
+    def installed(self) -> list[SpeechModel]:
+        """The voice models that can speak on this machine, the default one first."""
+        usable = [
+            model
+            for model in SPEECH_CATALOG
+            if self.models.installed_path(model.id) is not None and runtime_problem(model) is None
+        ]
+        return sorted(usable, key=lambda model: model.id != self.runtime_config.speech_model)
+
     def model(self) -> SpeechModel | None:
-        """The installed voice model."""
-        for model in SPEECH_CATALOG:
-            if self.models.installed_path(model.id) is not None:
-                return model
-        return None
+        """The default voice model."""
+        return next(iter(self.installed()), None)
 
     def default_voice(self, model: SpeechModel) -> Voice:
         """The operator's choice, or the first voice when *model* does not have it."""
         return model.voice(self.runtime_config.speech_voice or "") or model.voices[0]
 
-    def choose_voice(self, voice: Voice) -> None:
+    def choose_voice(self, model: SpeechModel, voice: Voice) -> None:
+        self.runtime_config.speech_model = model.id
         self.runtime_config.speech_voice = voice.id
         self.runtime_config.save(self.settings.config_path)
 
@@ -115,9 +125,15 @@ class SpeechManager:
     def loaded(self) -> bool:
         return self._engine is not None
 
-    def require_model(self) -> SpeechModel:
-        model = self.model()
-        if model is None or not runtime_available():
+    def require_model(self, model_id: str | None = None) -> SpeechModel:
+        """The default model, or the installed one called *model_id*."""
+        models = self.installed()
+        model = next((entry for entry in models if model_id in {None, entry.id}), None)
+        if model is None and models:
+            raise errors.APIProblem(
+                status.HTTP_404_NOT_FOUND, "unknown_model", "That voice model is not installed."
+            )
+        if model is None:
             raise errors.APIProblem(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 "speech_unavailable",
@@ -127,9 +143,8 @@ class SpeechManager:
 
     async def speak(self, request: SpeechRequest, disconnected: Disconnected) -> SpokenAudio:
         """Start speaking, and return once there is something to play."""
-        model = self.require_model()
         chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
-        audio = SpokenAudio(chunks, asyncio.create_task(self._produce(model, request, chunks)))
+        audio = SpokenAudio(chunks, asyncio.create_task(self._produce(request, chunks)))
         try:
             await audio.start(disconnected)
         except BaseException:
@@ -148,9 +163,7 @@ class SpeechManager:
         self._engine = None
         self._engine_model = None
 
-    async def _produce(
-        self, model: SpeechModel, request: SpeechRequest, chunks: asyncio.Queue[bytes | None]
-    ) -> None:
+    async def _produce(self, request: SpeechRequest, chunks: asyncio.Queue[bytes | None]) -> None:
         """Fill *chunks*, ending with None.
 
         The queue has no limit on purpose. Generating is faster than playing, and
@@ -159,7 +172,7 @@ class SpeechManager:
         """
         try:
             async with self._place_in_line():
-                pieces = self._pieces(model, request)
+                pieces = self._pieces(request)
                 async for chunk in encode(pieces, request.response_format, request.speed):
                     chunks.put_nowait(chunk)
         except (errors.SpeechProcessError, OSError, RuntimeError) as error:
@@ -173,14 +186,14 @@ class SpeechManager:
         finally:
             chunks.put_nowait(None)
 
-    async def _pieces(self, model: SpeechModel, request: SpeechRequest) -> AsyncIterator[Speech]:
+    async def _pieces(self, request: SpeechRequest) -> AsyncIterator[Speech]:
         texts = split(request.text)
         while text := next(texts, None):
-            yield await self._say(model, request, text)
+            yield await self._say(request, text)
 
-    async def _say(self, model: SpeechModel, request: SpeechRequest, text: str) -> Speech:
+    async def _say(self, request: SpeechRequest, text: str) -> Speech:
         cancelled = threading.Event()
-        engine = self._loaded(model)
+        engine = self._loaded(request.model)
         work = asyncio.create_task(
             asyncio.to_thread(_speak_piece, engine, request, text, cancelled)
         )
@@ -264,7 +277,7 @@ def _overloaded() -> errors.APIProblem:
 def build_manager(
     settings: config.Settings, run_config: runtime_config.RuntimeConfig
 ) -> SpeechManager:
-    models = model_manager.ModelManager(
+    models = SpeechModelManager(
         settings.resolved_models_dir() / "speech",
         catalog=tuple(model.as_catalog_model() for model in SPEECH_CATALOG),
         retired_catalog=(),

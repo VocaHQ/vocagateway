@@ -12,7 +12,7 @@ from starlette.types import Receive, Scope, Send
 
 from app import context, errors
 from app.schemas import SpeechCreateRequest, SpeechVoice, SpeechVoicesResponse
-from app.speech.catalog import SpeechModel, Voice
+from app.speech.choice import Wanted, choose, refused
 from app.speech.encoding import FORMATS
 from app.speech.manager import SpeechManager, SpeechRequest, SpokenAudio
 
@@ -59,28 +59,32 @@ SpeechDependency = Annotated[SpeechManager, Depends(require_speech)]
 async def create_speech(
     body: SpeechCreateRequest, request: Request, manager: SpeechDependency
 ) -> Response:
-    model = manager.require_model()
+    text = _text(body.input)
+    language = _language(body.language)
+    model, voice = choose(manager, Wanted(text, _voice(body.voice), language, body.model))
     chosen = SpeechRequest(
-        text=_text(body.input),
-        voice=_voice(manager, model, body.voice),
-        language=_language(model, body.language),
+        model=model,
+        text=text,
+        voice=voice,
+        language=language,
         response_format=_format(body.response_format),
         speed=body.speed,
     )
     if (body.stream_format or "audio") != "audio":
-        raise _refused("streaming_not_supported", "Audio is streamed as it is, not as events.")
+        raise refused("streaming_not_supported", "Audio is streamed as it is, not as events.")
     audio = await manager.speak(chosen, request.is_disconnected)
     return _SpeechResponse(audio, FORMATS[chosen.response_format].media_type)
 
 
 @router.get("/v1/audio/voices", response_model=SpeechVoicesResponse)
-async def list_voices(manager: SpeechDependency) -> SpeechVoicesResponse:
-    model = manager.require_model()
+async def list_voices(manager: SpeechDependency, model: str | None = None) -> SpeechVoicesResponse:
+    chosen = manager.require_model(model)
     return SpeechVoicesResponse(
-        model=model.id,
-        voices=[SpeechVoice(id=voice.id, name=voice.label) for voice in model.voices],
-        default_voice=manager.default_voice(model).id,
-        languages=list(model.languages),
+        model=chosen.id,
+        models=[entry.id for entry in manager.installed()],
+        voices=[SpeechVoice(id=voice.id, name=voice.label) for voice in chosen.voices],
+        default_voice=manager.default_voice(chosen).id,
+        languages=list(chosen.languages),
         formats=list(FORMATS),
     )
 
@@ -88,43 +92,24 @@ async def list_voices(manager: SpeechDependency) -> SpeechVoicesResponse:
 def _text(raw: str) -> str:
     text = raw.strip()
     if not any(character.isalnum() for character in text):
-        raise _refused("text_empty", "There is nothing to say in this text.")
+        raise refused("text_empty", "There is nothing to say in this text.")
     if len(text) > MAXIMUM_TEXT_LENGTH:
-        raise _refused("text_too_long", f"Send at most {MAXIMUM_TEXT_LENGTH} characters at a time.")
+        raise refused("text_too_long", f"Send at most {MAXIMUM_TEXT_LENGTH} characters at a time.")
     return text
 
 
-def _voice(manager: SpeechManager, model: SpeechModel, raw: str | None) -> Voice:
-    if raw is None or raw.lower() in OPENAI_VOICES:
-        return manager.default_voice(model)
-    return known_voice(model, raw)
+def _voice(raw: str | None) -> str | None:
+    return None if raw is None or raw.lower() in OPENAI_VOICES else raw
 
 
-def known_voice(model: SpeechModel, raw: str) -> Voice:
-    voice = model.voice(raw)
-    if voice is None:
-        known = ", ".join(entry.id for entry in model.voices)
-        raise _refused("invalid_voice", f"Choose one of these voices: {known}.")
-    return voice
-
-
-def _language(model: SpeechModel, raw: str | None) -> str | None:
+def _language(raw: str | None) -> str | None:
     language = (raw or ANY_LANGUAGE).strip().lower().split("-", maxsplit=1)[0]
-    if language == ANY_LANGUAGE:
-        return None
-    if language not in model.languages:
-        known = ", ".join(model.languages)
-        raise _refused("language_unsupported", f"This voice model speaks {known}.")
-    return language
+    return None if language == ANY_LANGUAGE else language
 
 
 def _format(raw: str) -> str:
     chosen = raw.strip().lower()
     if chosen not in FORMATS:
         known = ", ".join(FORMATS)
-        raise _refused("unsupported_response_format", f"The response format must be {known}.")
+        raise refused("unsupported_response_format", f"The response format must be {known}.")
     return chosen
-
-
-def _refused(code: str, message: str) -> errors.APIProblem:
-    return errors.APIProblem(status.HTTP_422_UNPROCESSABLE_CONTENT, code, message)

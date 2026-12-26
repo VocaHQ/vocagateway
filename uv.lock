@@ -1131,6 +1131,25 @@ wheels = [
 ]
 
 [[package]]
+name = "ptts"
+version = "0.10.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/55/3d/ab95bb4ef2fe8b5ddce31b279aa89c289fb45ae27661789a35e7b89c161d/ptts-0.10.2.tar.gz", hash = "sha256:c141c0d5320d61c33811b5391c5db6d9bd0395e8c10b447ea516f471df6926ef", size = 504670, upload-time = "2026-12-25T11:34:59.803Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c6/e9/327213a0f58ca3ade972898cf56fd250ee30353b70f717f270aaa180753c/ptts-0.10.2-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:ee36fe340925f774ef60b6fea1bbdf1c0baf472b60bbf7d04bd145db498699a7", size = 8521699, upload-time = "2026-12-25T11:34:34.702Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/f8/ad8761188de113afd4e0a4143f0fa698cc09aa2bd5cf69a964055bed4b16/ptts-0.10.2-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:851aab986516292359b84070ae2b1bfda8b2499a0ceaa8172f3803e2d79abc5a", size = 8258163, upload-time = "2026-12-25T11:34:45.757Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/95/ba09422b841cf8aa77927619a90d2a7e7c5cbfb6ca8838fc4967c7c2adc2/ptts-0.10.2-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:85180ca432d71af5d54a2cac89e231b2aaa6572b40488b120d91b1087211024c", size = 8242746, upload-time = "2026-12-25T11:34:47.86Z" },
+    { url = "https://files.pythonhosted.org/packages/07/08/2fb5cfd06cd3e58344698976c4a726449d3f77bce4af50f20327e19ef615/ptts-0.10.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:29c228da804b71a4c30f7ae9532546a43d11fca27e8c197b3164ad8145d5b87a", size = 9151320, upload-time = "2026-12-25T11:34:49.89Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/ae/c07081c67cde18505329564f0e1111f6f1fdedb09cab1fcbb918126f1dfc/ptts-0.10.2-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:d8c94d9816b45b3fd7b045a46a32555aded140b2e114c1c05ff69142fc8f93b4", size = 8419467, upload-time = "2026-12-25T11:34:51.997Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/a8/d9e24101649d78c7b11501cc4cfc00eab2a8b0d0eb8143adefdb5fc1dd04/ptts-0.10.2-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:76fce3f5516e38c7593f2167e4bf58cf2e3f2d793bebdb5f6e9756b89e7ef056", size = 9192894, upload-time = "2026-12-25T11:34:54.528Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/f9/c20c25ecf201634ef757e17e387a972ec4375f72ace3029771d43565e790/ptts-0.10.2-cp39-abi3-win_amd64.whl", hash = "sha256:ae7f26903b5486317483c5647694b48aa8fccbbd3d46638812cefc86ae23c2c4", size = 8608525, upload-time = "2026-12-25T11:34:56.322Z" },
+    { url = "https://files.pythonhosted.org/packages/23/cb/84965c5ca9d8d449b0a212176d8dfc76d307441732131fdb1c8beb63c036/ptts-0.10.2-cp39-abi3-win_arm64.whl", hash = "sha256:9d5e9eb434b9ff18e28ba32ccead06a39d28f569e028dcb4b0edd1265319f62a", size = 8036878, upload-time = "2026-12-25T11:34:58.497Z" },
+]
+
+[[package]]
 name = "pycodestyle"
 version = "2.14.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2026,6 +2045,7 @@ engines = [
     { name = "faster-whisper" },
     { name = "moonshine-voice" },
     { name = "numpy" },
+    { name = "ptts" },
     { name = "sherpa-onnx" },
     { name = "sherpa-onnx-bin" },
 ]
@@ -2051,6 +2071,7 @@ requires-dist = [
     { name = "mlx-audio", extras = ["stt"], marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'apple'", specifier = ">=0.4.6,<0.5" },
     { name = "moonshine-voice", marker = "extra == 'engines'", specifier = ">=0.1.5,<0.2" },
     { name = "numpy", marker = "extra == 'engines'", specifier = ">=1.21,<3" },
+    { name = "ptts", marker = "extra == 'engines'", specifier = ">=0.10.2,<0.11" },
     { name = "pysbd", specifier = ">=0.3.4,<0.4" },
     { name = "python-multipart", specifier = ">=0.0.9,<1" },
     { name = "qrcode", specifier = ">=7.4,<9" },

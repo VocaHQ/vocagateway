@@ -429,6 +429,8 @@ class SpeechVoice(BaseModel):
 
 class SpeechVoicesResponse(BaseModel):
     model: str
+    # Every installed voice model, the default first.
+    models: list[str]
     voices: list[SpeechVoice]
     # Spoken when a request names no voice, or one of OpenAI's.
     default_voice: str
@@ -438,6 +440,8 @@ class SpeechVoicesResponse(BaseModel):
 
 class DefaultVoiceRequest(BaseModel):
     voice: str
+    # Omitted: the voice model that is the default already.
+    model: str | None = None
 
 
 class SpeechModelEntry(BaseModel):
@@ -452,6 +456,10 @@ class SpeechModelEntry(BaseModel):
     license_notice: str
     source_url: str
     runtime_available: bool
+    # Why it is not available.
+    runtime_problem: str | None = None
+    # Speaks when a request does not say which model or voice it wants.
+    default: bool = False
     state: str
     progress: float | None = None
     downloaded_bytes: int | None = None

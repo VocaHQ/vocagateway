@@ -37,7 +37,7 @@ hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
 
 # Engines are imported lazily, so import analysis does not see them. A missing
 # one fails the build: skipping it would ship an app that cannot transcribe.
-packages = ["sherpa_onnx", "faster_whisper", "ctranslate2", "moonshine_voice", "tldextract", "pysbd"]
+packages = ["sherpa_onnx", "faster_whisper", "ctranslate2", "moonshine_voice", "ptts", "tldextract", "pysbd"]
 if APPLE_SILICON:
     packages += ["mlx", "mlx_audio"]
 for package in packages:
