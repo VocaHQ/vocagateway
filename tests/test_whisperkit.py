@@ -46,9 +46,9 @@ def _fake_transcribe(
     _: whisperkit._WhisperKitServer,
     _audio: Path,
     _model: Path,
-    _style: str,
-) -> str:
-    return "persistent native result"
+    _options: TranscriptionOptions,
+) -> EngineTranscription:
+    return EngineTranscription("persistent native result")
 
 
 async def test_whisperkit_keeps_one_native_server_aa(

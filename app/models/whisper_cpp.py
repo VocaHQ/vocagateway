@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 
 from app import scripts, system
 from app.catalog import CatalogModel
 from app.errors import EngineUnavailableError, LanguageUnsupportedError, TranscriptionProcessError
-from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 from app.models.warmup import prefetch_model_paths
 from app.models.whisper_server import (
     START_TIMEOUT_SECONDS,
@@ -21,6 +22,7 @@ from app.models.whisper_server import (
     time_budget,
 )
 
+MILLISECONDS_PER_SECOND = 1000
 TRANSCRIPTION_TIMEOUT_SECONDS = 75.0
 # One deadline covers the whole request. A cold worker may still spend the model
 # load budget before it can decode, but the inference and any CLI fallback then
@@ -135,9 +137,10 @@ class WhisperCppEngine:
         await self._require_ready()
         language = self._decoder_language(options.language)
         deadline = time.monotonic() + REQUEST_DEADLINE_SECONDS
-        outcome = await self._resident_transcription(audio_path, language, deadline)
+        clip = _Clip(audio_path, language, options.timestamps)
+        outcome = await self._resident_transcription(clip, deadline)
         if outcome is None:
-            outcome = await _CliRun(self, audio_path, language).transcribe(deadline)
+            outcome = await _CliRun(self, clip).transcribe(deadline)
         self._require_fixed_output_script(outcome.text)
         return outcome
 
@@ -174,7 +177,7 @@ class WhisperCppEngine:
         self._worker = None
 
     async def _resident_transcription(
-        self, audio_path: Path, language: str, deadline: float
+        self, clip: _Clip, deadline: float
     ) -> EngineTranscription | None:
         pending = self._worker
         if pending is not None:
@@ -190,12 +193,15 @@ class WhisperCppEngine:
         load_ms = elapsed_ms(load_started) if loaded_now else 0
         inference_started = time.monotonic()
         try:
-            transcript = await worker.transcribe(audio_path, language, deadline=deadline)
+            transcript = await worker.transcribe(
+                clip.audio_path, clip.language, timestamps=clip.timestamps, deadline=deadline
+            )
         except WhisperServerUnavailable:
             worker.stop()
             return None
-        return EngineTranscription(
-            text=_collapse_whitespace(transcript),
+        return replace(
+            transcript,
+            text=_collapse_whitespace(transcript.text),
             model_load_ms=load_ms,
             inference_ms=elapsed_ms(inference_started),
         )
@@ -227,24 +233,40 @@ class WhisperCppEngine:
             raise EngineUnavailableError("The whisper.cpp binary or selected model is unavailable.")
 
 
+@dataclass(frozen=True, slots=True)
+class _Clip:
+    audio_path: Path
+    language: str
+    timestamps: bool = False
+
+
 class _CliRun:
     """One `whisper-cli` process: the fallback when no resident worker is available."""
 
-    def __init__(self, engine: WhisperCppEngine, audio_path: Path, language: str) -> None:
+    def __init__(self, engine: WhisperCppEngine, clip: _Clip) -> None:
         self.engine = engine
-        self.audio_path = audio_path
-        self.language = language
+        self.clip = clip
 
     async def transcribe(self, deadline: float | None = None) -> EngineTranscription:
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="vocagateway-transcript-") as temporary:
             output_stem = Path(temporary) / "result"
-            arguments = _build_arguments(self.engine, self.audio_path, output_stem, self.language)
+            arguments = _build_arguments(
+                self.engine, self.clip.audio_path, output_stem, self.clip.language
+            )
+            if self.clip.timestamps:
+                arguments.remove("-nt")
+                arguments.append("-oj")
             await _execute_whisper_cpp(
                 arguments, time_budget(deadline, TRANSCRIPTION_TIMEOUT_SECONDS)
             )
             transcript = _read_output_text(output_stem.with_suffix(".txt"))
-        return EngineTranscription(text=transcript, inference_ms=elapsed_ms(started))
+            segments: tuple[Segment, ...] = ()
+            if self.clip.timestamps:
+                segments = _read_output_segments(output_stem.with_suffix(".json"))
+        return EngineTranscription(
+            text=transcript, inference_ms=elapsed_ms(started), segments=segments
+        )
 
 
 def _collapse_whitespace(transcript: str) -> str:
@@ -293,3 +315,24 @@ def _read_output_text(output_path: Path) -> str:
     if not transcript:
         raise TranscriptionProcessError("The transcription result was empty.")
     return transcript
+
+
+def _read_output_segments(output_path: Path) -> tuple[Segment, ...]:
+    try:
+        # A model can split a character across two segments.
+        document = json.loads(output_path.read_text(encoding="utf-8", errors="replace"))
+        entries = [
+            (entry["offsets"], _collapse_whitespace(entry["text"]))
+            for entry in document["transcription"]
+        ]
+        return tuple(
+            Segment(
+                offsets["from"] / MILLISECONDS_PER_SECOND,
+                offsets["to"] / MILLISECONDS_PER_SECOND,
+                text,
+            )
+            for offsets, text in entries
+            if text
+        )
+    except (OSError, ValueError, LookupError) as error:
+        raise TranscriptionProcessError("whisper.cpp did not report timestamps.") from error

@@ -4,6 +4,7 @@ import asyncio
 import inspect
 import platform
 import time
+from dataclasses import replace
 from importlib import import_module
 from importlib import util as importlib_util
 from pathlib import Path
@@ -16,7 +17,7 @@ from app.errors import (
     LanguageUnsupportedError,
     TranscriptionProcessError,
 )
-from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 
 TRANSCRIPTION_TIMEOUT_SECONDS = 180
 MAXIMUM_ERROR_MESSAGE_LENGTH = 240
@@ -70,7 +71,7 @@ class MLXAudioEngine:
             model, model_load_ms = await self._ensure_model()
             inference_started = time.monotonic()
             try:
-                text = await asyncio.wait_for(
+                outcome = await asyncio.wait_for(
                     asyncio.to_thread(
                         _generate_text,
                         model,
@@ -85,11 +86,11 @@ class MLXAudioEngine:
             except Exception as error:
                 error_suffix = str(error)[-MAXIMUM_ERROR_MESSAGE_LENGTH:]
                 raise TranscriptionProcessError(f"MLX Audio failed: {error_suffix}") from error
-            if not text:
+            if not outcome.text:
                 raise TranscriptionProcessError("MLX Audio returned an empty transcript.")
-            self._validate_output(text)
-            return EngineTranscription(
-                text=text,
+            self._validate_output(outcome.text)
+            return replace(
+                outcome,
                 model_load_ms=model_load_ms,
                 inference_ms=_elapsed_ms(inference_started),
             )
@@ -152,7 +153,9 @@ class MLXAudioEngine:
             )
 
 
-def _generate_text(model: Any, audio_path: Path, language: str, prompt: str | None = None) -> str:
+def _generate_text(
+    model: Any, audio_path: Path, language: str, prompt: str | None = None
+) -> EngineTranscription:
     generate_parameters = inspect.signature(model.generate).parameters
     arguments: dict[str, Any] = {}
     # Both kwargs are optional in mlx-audio and absent from some model wrappers,
@@ -162,7 +165,24 @@ def _generate_text(model: Any, audio_path: Path, language: str, prompt: str | No
     if language != "auto" and "language" in generate_parameters:
         arguments["language"] = _language_code(language)
     generation = model.generate(str(audio_path), **arguments)
-    return str(generation.text).strip()
+    return EngineTranscription(
+        text=str(generation.text).strip(),
+        segments=_segments(getattr(generation, "segments", None)),
+    )
+
+
+def _segments(reported: Any) -> tuple[Segment, ...]:
+    """The timed segments, or nothing for a model whose wrapper reports no times."""
+    if not isinstance(reported, list):
+        return ()
+    timed = []
+    for entry in reported:
+        if not isinstance(entry, dict) or not {"start", "end", "text"} <= entry.keys():
+            return ()
+        text = str(entry["text"]).strip()
+        if text:
+            timed.append(Segment(float(entry["start"]), float(entry["end"]), text))
+    return tuple(timed)
 
 
 def _language_code(language_tag: str) -> str:

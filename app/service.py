@@ -9,13 +9,13 @@ from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from starlette import status
 
-from app import config, engines, errors, metrics, scripts, storage
+from app import config, engines, errors, metrics, scripts, storage, subtitles
 from app.cleanup.base import (
     DEFAULT_TIMEOUT_SECONDS,
     MODE_OFF,
@@ -30,6 +30,7 @@ from app.cleanup.service import CleanupService
 from app.models.base import (
     AudioNormalizer,
     EngineTranscription,
+    Segment,
     TranscriptionEngine,
     TranscriptionOptions,
 )
@@ -70,6 +71,7 @@ class AdhocTranscription:
     timing: metrics.PipelineTiming
     original_transcript: str | None = None
     cleanup: CleanupOutcome | None = None
+    segments: tuple[Segment, ...] = ()
 
 
 def _busy_engine() -> errors.APIProblem:
@@ -199,6 +201,7 @@ class TranscriptionService:
         *,
         style: str = RAW_STYLE,
         cleanup: CleanupOptions | None = None,
+        timestamps: bool = False,
         disconnected: Disconnected | None = None,
     ) -> AdhocTranscription:
         """One-shot transcription with no session stored.
@@ -208,7 +211,8 @@ class TranscriptionService:
         text back. Callers opt into anything else explicitly.
         """
         with _Ticket(self, disconnected=disconnected) as ticket:
-            return await _AdhocJob(self, ticket, source, language, style, cleanup).run()
+            options = TranscriptionOptions(language, style, timestamps)
+            return await _AdhocJob(self, ticket, source, options, cleanup).run()
 
     def require(self, session_id: UUID) -> storage.StoredSession:
         session = self.repository.get(session_id)
@@ -612,12 +616,14 @@ _KNOWN_FAILURES: tuple[_FailureRow, ...] = (
 
 class _EnginePass:
     def __init__(
-        self, service: TranscriptionService, ticket: _Ticket, language: str, style: str
+        self,
+        service: TranscriptionService,
+        ticket: _Ticket,
+        options: TranscriptionOptions,
     ) -> None:
         self.service = service
         self.ticket = ticket
-        self.language = language
-        self.style = style
+        self.options = options
 
     async def run(
         self, source: Path, normalized: Path
@@ -639,10 +645,7 @@ class _EnginePass:
             self.service._engine_provider.lease() as engine,
         ):
             inference_started = time.monotonic()
-            raw_result = await engine.transcribe(
-                normalized,
-                TranscriptionOptions(language=self.language, style=self.style),
-            )
+            raw_result = await engine.transcribe(normalized, self.options)
             return _Pipeline.engine_outcome(raw_result, inference_started), engine
 
 
@@ -698,7 +701,7 @@ class _SessionJob(_TranscriptionJob[storage.StoredSession]):
         stored = self.stored
         source = _Pipeline.safe_audio_path(self.service.upload_dir, stored.audio_name or "")
         outcome, normalization_ms, engine = await _EnginePass(
-            self.service, self.ticket, stored.language, stored.style
+            self.service, self.ticket, TranscriptionOptions(stored.language, stored.style)
         ).run(source, normalized)
         _require_matching_script(outcome.text, stored.language)
         # The engine lease is already released here, so the optional text model
@@ -780,20 +783,24 @@ class _SessionJob(_TranscriptionJob[storage.StoredSession]):
         return mapped
 
 
+def _segments_within(outcome: EngineTranscription, audio_duration_ms: int) -> tuple[Segment, ...]:
+    if not audio_duration_ms:
+        return outcome.segments
+    return subtitles.within(outcome.segments, audio_duration_ms / _MILLISECONDS_PER_SECOND)
+
+
 class _AdhocJob(_TranscriptionJob[AdhocTranscription]):
     def __init__(
         self,
         service: TranscriptionService,
         ticket: _Ticket,
         source: Path,
-        language: str,
-        style: str = RAW_STYLE,
+        requested: TranscriptionOptions,
         cleanup: CleanupOptions | None = None,
     ) -> None:
         super().__init__(service, ticket)
         self.source = source
-        self.language = language
-        self.style = style
+        self.requested = requested
         self.options = cleanup or CleanupOptions(mode=MODE_OFF)
 
     def _normalized_path(self) -> Path:
@@ -804,13 +811,13 @@ class _AdhocJob(_TranscriptionJob[AdhocTranscription]):
         # afterwards, so opting into cleanup cannot change what the model is
         # asked to produce.
         outcome, normalization_ms, engine = await _EnginePass(
-            self.service, self.ticket, self.language, RAW_STYLE
+            self.service, self.ticket, replace(self.requested, style=RAW_STYLE)
         ).run(self.source, normalized)
-        _require_matching_script(outcome.text, self.language)
+        _require_matching_script(outcome.text, self.requested.language)
         final = await self.service.cleanup.finalize(
             outcome.text,
-            style=self.style,
-            language=self.language,
+            style=self.requested.style,
+            language=self.requested.language,
             options=self.options,
         )
         return await self._success(engine, outcome, normalization_ms, normalized, started, final)
@@ -840,4 +847,5 @@ class _AdhocJob(_TranscriptionJob[AdhocTranscription]):
             timing,
             original_transcript=final.original_transcript,
             cleanup=final.cleanup,
+            segments=_segments_within(outcome, timing.audio_duration_ms),
         )

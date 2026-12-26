@@ -585,6 +585,23 @@ class OpenAITranscriptionResponse(BaseModel):
     text: str
 
 
+class TranscriptionSegment(BaseModel):
+    id: int
+    start: float
+    end: float
+    text: str
+
+
+class VerboseTranscriptionResponse(BaseModel):
+    task: Literal["transcribe"] = "transcribe"
+    # What the request asked for, `auto` included: not every engine says what it heard.
+    language: str
+    duration: float
+    text: str
+    # Empty when the selected model does not report timestamps.
+    segments: list[TranscriptionSegment]
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str

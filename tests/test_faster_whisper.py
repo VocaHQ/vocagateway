@@ -92,5 +92,5 @@ def test_a_quiet_clip_that_vad_rejects_is_decoded_in_full_instead() -> None:
 
     text = _extract_text(model, Path("audio.wav"), TranscriptionOptions("en", "raw"))
 
-    assert text == "persistent result"
+    assert text.text == "persistent result"
     assert model.vad_flags == [True, False]

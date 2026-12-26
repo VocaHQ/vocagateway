@@ -5,7 +5,7 @@ import re
 import time
 import wave
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import util as importlib_util
 from pathlib import Path
 from types import MappingProxyType
@@ -13,6 +13,7 @@ from typing import Any
 
 from app import catalog, errors, system
 from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.subtitles import segments_from_pieces
 
 MODEL_METADATA = ".vocagateway-model.json"
 # The catalog names the model types; dispatching on its constants keeps a
@@ -471,13 +472,15 @@ class SherpaOnnxEngine:
             if loaded_now:
                 load_ms = max(0, int((time.monotonic() - start_time) * 1000))
             start_time = time.monotonic()
-            text = await _run_sherpa_inference(
+            outcome = await _run_sherpa_inference(
                 recognizer,
                 audio_path,
                 batch.is_online,
-                batch.builder.language_policy(options.language),
+                replace(
+                    batch.builder.language_policy(options.language), timestamps=options.timestamps
+                ),
             )
-            if not text:
+            if not outcome.text:
                 if options.language != AUTO_LANGUAGE:
                     raise errors.LanguageUnsupportedError(
                         f"The selected model returned nothing for {options.language}. "
@@ -485,8 +488,8 @@ class SherpaOnnxEngine:
                         "model, or set the language to Automatic."
                     )
                 raise errors.TranscriptionProcessError("sherpa-onnx returned an empty transcript.")
-            return EngineTranscription(
-                text=text,
+            return replace(
+                outcome,
                 model_load_ms=load_ms,
                 inference_ms=max(0, int((time.monotonic() - start_time) * 1000)),
             )
@@ -590,9 +593,9 @@ def _read_wave_samples(audio_path: Path) -> tuple[int, Any]:
 
 @dataclass(frozen=True, slots=True)
 class _LanguagePolicy:
-    """How one request's language reaches the recognizer.
+    """How one request's language reaches the recognizer, and what it wants back.
 
-    The four settings are one decision made per model, so they travel together
+    The settings are one decision made per model, so they travel together
     rather than as a row of positional flags through three call layers.
     """
 
@@ -600,9 +603,22 @@ class _LanguagePolicy:
     preserve_locale: bool = False
     strip_tags: bool = False
     set_on_stream: bool = False
+    timestamps: bool = False
 
 
-def _decode_wave(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> str:
+def _timed_outcome(text: str, reported: Any, policy: _LanguagePolicy) -> EngineTranscription:
+    if not policy.timestamps:
+        return EngineTranscription(text)
+    segments = segments_from_pieces(
+        text,
+        list(getattr(reported, "tokens", ())),
+        list(getattr(reported, "timestamps", ())),
+        list(getattr(reported, "durations", ())),
+    )
+    return EngineTranscription(text, segments=segments)
+
+
+def _decode_wave(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> EngineTranscription:
     language = policy.language
     set_stream_language = policy.set_on_stream
     sample_rate, floats = _read_wave_samples(audio_path)
@@ -618,10 +634,13 @@ def _decode_wave(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> 
         setter("language", language.lower().split(LANGUAGE_TAG_SEPARATOR, maxsplit=1)[0])
     stream.accept_waveform(sample_rate, floats)
     recognizer.decode_stream(stream)
-    return str(stream.result.text).strip()
+    reported = stream.result
+    return _timed_outcome(str(reported.text).strip(), reported, policy)
 
 
-def _decode_wave_online(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> str:
+def _decode_wave_online(
+    recognizer: Any, audio_path: Path, policy: _LanguagePolicy
+) -> EngineTranscription:
     sample_rate, floats = _read_wave_samples(audio_path)
     stream = recognizer.create_stream()
     _set_stream_language(stream, policy.language, preserve_locale=policy.preserve_locale)
@@ -630,7 +649,11 @@ def _decode_wave_online(recognizer: Any, audio_path: Path, policy: _LanguagePoli
     while recognizer.is_ready(stream):
         recognizer.decode_stream(stream)
     text = str(recognizer.get_result(stream)).strip()
-    return _strip_language_tag(text) if policy.strip_tags else text
+    if policy.strip_tags:
+        text = _strip_language_tag(text)
+    if not policy.timestamps:
+        return EngineTranscription(text)
+    return _timed_outcome(text, recognizer.get_result_all(stream), policy)
 
 
 async def _run_sherpa_inference(
@@ -638,7 +661,7 @@ async def _run_sherpa_inference(
     audio_path: Path,
     is_streaming: bool,
     policy: _LanguagePolicy,
-) -> str:
+) -> EngineTranscription:
     try:
         decoder = _decode_wave_online if is_streaming else _decode_wave
         decode_result = asyncio.to_thread(decoder, recognizer, audio_path, policy)

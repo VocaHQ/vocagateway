@@ -471,7 +471,7 @@ def test_decode_wave_online_reads_result_fr_a(tmp_path: Path) -> None:
     recognizer = FakeRecognizer()
     text = _decode_wave_online(recognizer, audio, _LanguagePolicy())
 
-    assert text == "final streaming text"
+    assert text.text == "final streaming text"
     assert recognizer.stream.finished is True
     assert recognizer.stream.waveform is not None
 
@@ -510,7 +510,7 @@ def test_decode_wave_online_sets_optional_language_option(tmp_path: Path) -> Non
             return "text"
 
     recognizer = FakeRecognizer()
-    assert _decode_wave_online(recognizer, audio, _LanguagePolicy("de-DE")) == "text"
+    assert _decode_wave_online(recognizer, audio, _LanguagePolicy("de-DE")).text == "text"
     assert recognizer.stream.options == {"language": "de"}
 
 
@@ -740,11 +740,9 @@ async def test_cohere_requires_language_and_sets_it_for_every_recording(
     monkeypatch.setattr("app.models.sherpa_onnx._read_wave_samples", lambda _: (16000, []))
     recognizer = Recognizer()
     policy = _LanguagePolicy("fr-FR", set_on_stream=True)
-    assert _decode_wave(recognizer, tmp_path / "audio.wav", policy) == "hello"
-    assert (
-        _decode_wave(recognizer, tmp_path / "audio.wav", _LanguagePolicy("de", set_on_stream=True))
-        == "hello"
-    )
+    assert _decode_wave(recognizer, tmp_path / "audio.wav", policy).text == "hello"
+    german = _LanguagePolicy("de", set_on_stream=True)
+    assert _decode_wave(recognizer, tmp_path / "audio.wav", german).text == "hello"
     assert languages == ["fr", "de"]
 
     # Every other offline model decoded without the option before Cohere
@@ -756,7 +754,7 @@ async def test_cohere_requires_language_and_sets_it_for_every_recording(
         def accept_waveform(self, rate, samples): ...
 
     monkeypatch.setattr(Recognizer, "create_stream", lambda self: QuietStream())
-    assert _decode_wave(recognizer, tmp_path / "audio.wav", _LanguagePolicy("de")) == "hello"
+    assert _decode_wave(recognizer, tmp_path / "audio.wav", _LanguagePolicy("de")).text == "hello"
 
 
 async def test_cohere_recognizer_is_rebuilt_when_the_language_changes(
@@ -864,9 +862,9 @@ def _stub_ensure(seen: list[str], name: str):
 
 
 def _stub_inference(seen: list[str]):
-    async def run(recognizer: object, path: Path, is_streaming: bool, policy: object) -> str:
+    async def run(recognizer: object, path: Path, is_streaming: bool, policy: object):
         seen.append("online" if is_streaming else "offline")
-        return EXPECTED_TRANSCRIPT
+        return EngineTranscription(EXPECTED_TRANSCRIPT)
 
     return run
 

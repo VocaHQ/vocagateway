@@ -92,13 +92,42 @@ sends no CORS headers, and a key in a page is visible to every visitor.
 | `language` | A code such as `en`. Omitted or `auto`: detected, if the model can. `hinglish_roman` asks for Hinglish in Latin script |
 | `cleanup` | `off` (default) or `conservative`, which corrects the text with the [cleanup model](cleanup.md). Name the `language` too: English left on `auto` is not corrected |
 | `model` | Accepted and ignored. The model selected in the WebUI is used |
-| `response_format` | Only `json` |
+| `response_format` | `json` (default), `text`, `srt`, `vtt` or `verbose_json`. See [subtitles](#subtitles-and-timestamps) |
+| `timestamp_granularities[]` | Only `segment`; `word` is refused |
 | `stream` | Not supported; `true` is refused. See [live transcription](#live-transcription) |
 
 Other fields, such as `prompt` and `temperature`, are ignored.
 
 With `cleanup=conservative`, the headers `X-Voca-Cleanup-Status`, `-Reason`,
 `-Model` and `-Duration-Ms` say what happened.
+
+## Subtitles and timestamps
+
+```sh
+curl http://127.0.0.1:8765/v1/audio/transcriptions \
+  -H "Authorization: Bearer $VOCAGATEWAY_API_KEY" \
+  -F file=@recording.mp3 \
+  -F response_format=srt > recording.srt
+```
+
+`srt` and `vtt` are subtitle files. `verbose_json` has the same times as data, in
+seconds:
+
+```json
+{"task": "transcribe", "language": "en", "duration": 3.2, "text": "Hello there. How are you?",
+ "segments": [{"id": 0, "start": 0.0, "end": 1.1, "text": "Hello there."}]}
+```
+
+`language` repeats what you asked for, `auto` included.
+
+Times come from the model, never from a guess. faster-whisper, whisper.cpp,
+WhisperKit and Moonshine report them, as do Whisper models on MLX. On
+sherpa-onnx and for other MLX models it depends on the model. Handy and VocaMac
+do not report them.
+
+Without times, `srt` and `vtt` answer `422 timestamps_unavailable`, and
+`verbose_json` has an empty `segments`. Cleanup rewrites the transcript, so it
+cannot be combined with these formats.
 
 ## Errors
 
@@ -108,13 +137,13 @@ With `cleanup=conservative`, the headers `X-Voca-Cleanup-Status`, `-Reason`,
 
 | Status | Codes | What to do |
 | --- | --- | --- |
-| 400 | `unsupported_response_format`, `streaming_not_supported` | Change the request |
+| 400 | `unsupported_response_format`, `unsupported_timestamp_granularity`, `cleanup_not_supported`, `streaming_not_supported` | Change the request |
 | 401 | `unauthorized` | The key is missing, wrong or revoked |
 | 403 | `api_key_not_allowed` | API keys only transcribe |
 | 411 | `length_required` | Send `Content-Length`; chunked uploads are refused |
 | 413 | `audio_too_large` | Send a smaller file, or compress it |
 | 415 | `unsupported_audio_type` | Convert it to a supported type |
-| 422 | `audio_empty`, `silent_audio`, `invalid_audio`, `invalid_language`, `language_unsupported` | Retrying will not help |
+| 422 | `audio_empty`, `silent_audio`, `invalid_audio`, `invalid_language`, `language_unsupported`, `timestamps_unavailable` | Retrying will not help |
 | 502 | `transcription_failed` | The engine failed; try again |
 | 503 | `engine_unavailable`, `engine_overloaded` | No model is ready, or the queue is full. Wait and retry |
 

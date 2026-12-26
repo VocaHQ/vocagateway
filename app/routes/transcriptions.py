@@ -1,29 +1,45 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Annotated, BinaryIO
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
+from fastapi.responses import PlainTextResponse
 from fastapi.routing import APIRoute
+from pydantic import BaseModel
 from starlette import status
 
-from app import audio, context, errors, schemas, service
+from app import audio, context, errors, schemas, service, subtitles
 from app.cleanup.base import MODE_CONSERVATIVE, MODE_OFF, RESOLVED_MODES, CleanupOptions
+from app.models.base import Segment
 
 _LANGUAGE_PATTERN = re.compile(r"^(?:[A-Za-z-]+|hinglish_roman)$")
 _TRUTHY = frozenset(("true", "1", "yes"))
 _MAX_LANGUAGE_LENGTH = 20
 _READ_CHUNK_BYTES = 65_536
+_MILLISECONDS_PER_SECOND = 1000
 _MINIMUM_AUDIO_UPLOAD_BYTES = 128
 # Multipart wrapping (boundaries, disposition headers) sits on top of the audio
 # bytes. Slack lets a file at the cap through the header check; the copy loop
 # still enforces maximum_upload_bytes on the file itself.
 _MULTIPART_WRAP_SLACK = 65536
-_JSON_FORMATS = frozenset(("", "json"))
+_JSON_FORMAT = "json"
+_VERBOSE_FORMAT = "verbose_json"
+type _Renderer = tuple[Callable[[Iterable[Segment]], str], str]
+_SUBTITLE_FORMATS: MappingProxyType[str, _Renderer] = MappingProxyType(
+    {
+        "srt": (subtitles.srt, "application/x-subrip"),
+        "vtt": (subtitles.vtt, "text/vtt"),
+    }
+)
+_TIMED_FORMATS = frozenset((_VERBOSE_FORMAT, *_SUBTITLE_FORMATS))
+_RESPONSE_FORMATS = frozenset((_JSON_FORMAT, "text", *_TIMED_FORMATS))
+_SEGMENT_GRANULARITY = "segment"
 # Status travels in optional response headers rather than in the body: the
 # OpenAI-compatible shape is `{"text": ...}`, and a client parsing it strictly
 # would break on an unexpected required field.
@@ -160,16 +176,32 @@ class _AudioForm:
         return mode
 
     @classmethod
-    def reject_unsupported_format(cls, response_format: str | None) -> None:
-        if response_format is None:
-            return
-        if response_format.strip().lower() in _JSON_FORMATS:
-            return
-        raise errors.APIProblem(
-            status.HTTP_400_BAD_REQUEST,
-            "unsupported_response_format",
-            "Only the json response format is supported.",
-        )
+    def response_format(cls, raw: str | None, mode: str) -> str:
+        chosen = (raw or "").strip().lower() or _JSON_FORMAT
+        if chosen not in _RESPONSE_FORMATS:
+            raise errors.APIProblem(
+                status.HTTP_400_BAD_REQUEST,
+                "unsupported_response_format",
+                "The response format must be json, text, verbose_json, srt or vtt.",
+            )
+        if chosen in _TIMED_FORMATS and mode != MODE_OFF:
+            # Cleanup rewrites the whole transcript, which no longer lines up
+            # with when each part was said.
+            raise errors.APIProblem(
+                status.HTTP_400_BAD_REQUEST,
+                "cleanup_not_supported",
+                "Cleanup cannot be combined with timestamps. Use the json or text format.",
+            )
+        return chosen
+
+    @classmethod
+    def reject_word_timestamps(cls, granularities: list[str] | None) -> None:
+        if set(granularities or ()) - {_SEGMENT_GRANULARITY}:
+            raise errors.APIProblem(
+                status.HTTP_400_BAD_REQUEST,
+                "unsupported_timestamp_granularity",
+                "Only segment timestamps are supported.",
+            )
 
     @classmethod
     def reject_streaming(cls, stream: str | None) -> None:
@@ -207,6 +239,7 @@ class _TranscriptionFields:
     response_format: Annotated[str | None, Form()] = None
     stream: Annotated[str | None, Form()] = None
     cleanup: Annotated[str | None, Form()] = None
+    granularities: Annotated[list[str] | None, Form(alias="timestamp_granularities[]")] = None
 
 
 class _AdhocUpload:
@@ -259,6 +292,7 @@ class _TranscriptRequest:
     stored: Path
     language: str
     mode: str
+    response_format: str
     disconnected: service.Disconnected
 
 
@@ -269,11 +303,10 @@ class _TranscriptionEndpoint:
         audio_file: Annotated[UploadFile, File(alias="file")],
         request: Request,
         ctx: context.GatewayContextDependency,
-        response: Response,
         fields: Annotated[_TranscriptionFields, Depends()],
-    ) -> schemas.OpenAITranscriptionResponse:
+    ) -> Response:
         try:
-            return await cls._transcribe(audio_file, request, ctx, response, fields)
+            return await cls._transcribe(audio_file, request, ctx, fields)
         finally:
             await audio_file.close()
 
@@ -283,29 +316,30 @@ class _TranscriptionEndpoint:
         audio_file: UploadFile,
         request: Request,
         ctx: context.GatewayContext,
-        response: Response,
         fields: _TranscriptionFields,
-    ) -> schemas.OpenAITranscriptionResponse:
+    ) -> Response:
         if not audio_file.filename:
             raise errors.APIProblem(
                 status.HTTP_400_BAD_REQUEST, "missing_file", "An audio file is required."
             )
-        _AudioForm.reject_unsupported_format(fields.response_format)
         _AudioForm.reject_streaming(fields.stream)
+        _AudioForm.reject_word_timestamps(fields.granularities)
+        mode = _AudioForm.cleanup_mode(fields.cleanup)
+        response_format = _AudioForm.response_format(fields.response_format, mode)
         suffix = _AudioForm.suffix(audio_file.content_type, audio_file.filename)
         chosen_language = _AudioForm.language(fields.language)
-        mode = _AudioForm.cleanup_mode(fields.cleanup)
         stored = await _AdhocUpload(ctx, audio_file, suffix).store()
-        transcript = _TranscriptRequest(stored, chosen_language, mode, request.is_disconnected)
-        return await cls._read_transcript(ctx, transcript, response)
+        transcript = _TranscriptRequest(
+            stored, chosen_language, mode, response_format, request.is_disconnected
+        )
+        return await cls._read_transcript(ctx, transcript)
 
     @classmethod
     async def _read_transcript(
         cls,
         ctx: context.GatewayContext,
         transcript: _TranscriptRequest,
-        response: Response,
-    ) -> schemas.OpenAITranscriptionResponse:
+    ) -> Response:
         style, options = _cleanup_request(ctx, transcript.mode)
         try:
             transcription = await ctx.service.transcribe_adhoc(
@@ -313,13 +347,52 @@ class _TranscriptionEndpoint:
                 transcript.language,
                 style=style,
                 cleanup=options,
+                timestamps=transcript.response_format in _TIMED_FORMATS,
                 disconnected=transcript.disconnected,
             )
         finally:
             transcript.stored.unlink(missing_ok=True)
+        response = _answer(transcription, transcript)
         if transcript.mode != MODE_OFF:
             _report_cleanup(response, transcription)
-        return schemas.OpenAITranscriptionResponse(text=transcription.transcript)
+        return response
+
+
+def _answer(transcription: service.AdhocTranscription, transcript: _TranscriptRequest) -> Response:
+    subtitle = _SUBTITLE_FORMATS.get(transcript.response_format)
+    if subtitle is not None:
+        if not transcription.segments:
+            raise errors.APIProblem(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "timestamps_unavailable",
+                "The selected model does not report timestamps. Choose another model.",
+            )
+        render, media_type = subtitle
+        return Response(render(transcription.segments), media_type=media_type)
+    if transcript.response_format == "text":
+        return PlainTextResponse(transcription.transcript)
+    if transcript.response_format == _VERBOSE_FORMAT:
+        return _json(
+            schemas.VerboseTranscriptionResponse(
+                language=transcript.language,
+                duration=transcription.timing.audio_duration_ms / _MILLISECONDS_PER_SECOND,
+                text=transcription.transcript,
+                segments=[
+                    schemas.TranscriptionSegment(
+                        id=number,
+                        start=round(part.start, 3),
+                        end=round(part.end, 3),
+                        text=part.text,
+                    )
+                    for number, part in enumerate(transcription.segments)
+                ],
+            )
+        )
+    return _json(schemas.OpenAITranscriptionResponse(text=transcription.transcript))
+
+
+def _json(body: BaseModel) -> Response:
+    return Response(body.model_dump_json(), media_type="application/json")
 
 
 def _cleanup_request(ctx: context.GatewayContext, mode: str) -> tuple[str, CleanupOptions | None]:
@@ -351,5 +424,5 @@ router.add_api_route(
     "/v1/audio/transcriptions",
     _TranscriptionEndpoint.create,
     methods=["POST"],
-    response_model=schemas.OpenAITranscriptionResponse,
+    response_model=schemas.OpenAITranscriptionResponse | schemas.VerboseTranscriptionResponse,
 )
