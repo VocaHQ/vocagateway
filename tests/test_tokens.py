@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from app.tokens import TokenStore
+from app.tokens import API_KEY_PREFIX, API_KIND, DEVICE_KIND, TokenStore
 
 DEVICE_TOKENS_FILE_NAME = "device_tokens.json"
 
@@ -74,3 +75,25 @@ def test_cache_does_not_survive_a_fresh_sto_aaa(tmp_path: Path) -> None:
 
     second = TokenStore(path)
     assert second.cached_plaintext(record.id) is None
+
+
+def test_an_api_key_stays_one_after_rotation_and_restart(tmp_path: Path) -> None:
+    path = tmp_path / DEVICE_TOKENS_FILE_NAME
+    store = TokenStore(path)
+    record, first = store.create("Script", API_KIND)
+    rotated = store.rotate(record.id)
+    assert rotated is not None
+    assert first.startswith(API_KEY_PREFIX)
+    assert rotated[1].startswith(API_KEY_PREFIX)
+    found = TokenStore(path).find(rotated[1])
+    assert found is not None
+    assert found.kind == API_KIND
+
+
+def test_only_a_missing_kind_means_a_device(tmp_path: Path) -> None:
+    path = tmp_path / DEVICE_TOKENS_FILE_NAME
+    TokenStore(path).create("Phone")
+    entry = json.loads(path.read_text(encoding="utf-8"))[0]
+    entry.pop("kind")
+    path.write_text(json.dumps([entry, {**entry, "kind": "admin"}]), encoding="utf-8")
+    assert [token.kind for token in TokenStore(path).all()] == [DEVICE_KIND, API_KIND]

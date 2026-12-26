@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 import httpx
+import pytest
 from conftest import FakeEngine, FakeNormalizer
 from starlette.status import (
     HTTP_200_OK,
@@ -307,3 +308,31 @@ async def test_invalid_content_length_is_rejected(
     response = await client.send(request)
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert _error_code(response) == "invalid_content_length"
+
+
+@pytest.mark.parametrize("suffix", ["wav", "mp3", "m4a", "mp4", "flac", "ogg", "opus", "webm"])
+async def test_a_generic_type_is_read_from_the_file_name(
+    client: httpx.AsyncClient, authorization: dict[str, str], audio_bytes: bytes, suffix: str
+) -> None:
+    """curl labels every recording `application/octet-stream`."""
+    upload = {"file": (f"recording.{suffix}", audio_bytes, "application/octet-stream")}
+    response = await client.post(TRANSCRIPTIONS, headers=authorization, files=upload)
+    assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.parametrize("content_type", ["audio/x-wav", "audio/mpeg", "audio/x-flac", "video/mp4"])
+async def test_types_named_by_other_software(
+    client: httpx.AsyncClient, authorization: dict[str, str], audio_bytes: bytes, content_type: str
+) -> None:
+    response = await client.post(
+        TRANSCRIPTIONS, headers=authorization, files=_wav_file(audio_bytes, content_type)
+    )
+    assert response.status_code == HTTP_200_OK
+
+
+async def test_a_generic_type_needs_an_audio_file_name(
+    client: httpx.AsyncClient, authorization: dict[str, str], audio_bytes: bytes
+) -> None:
+    upload = {"file": ("notes.txt", audio_bytes, "application/octet-stream")}
+    response = await client.post(TRANSCRIPTIONS, headers=authorization, files=upload)
+    assert response.status_code == HTTP_415_UNSUPPORTED_MEDIA_TYPE

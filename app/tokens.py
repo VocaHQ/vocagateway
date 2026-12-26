@@ -13,6 +13,10 @@ token's own QR be regenerated (for example after changing the pairing
 address) without weakening that guarantee, the store also keeps an in-memory,
 never-persisted cache of recently created plaintexts, cleared on revoke and
 naturally gone on restart.
+
+A token is one of two kinds. A `device` token is a paired client with full
+access. An `api` token is a key for other software: it can transcribe, and
+nothing else (see `app/context.py`).
 """
 
 from __future__ import annotations
@@ -35,9 +39,19 @@ class DeviceToken:
     label: str
     token_hash: str
     created_at: datetime
+    kind: str = "device"
 
 
 TOKEN_SECRET_BYTES = 32
+DEVICE_KIND = "device"
+API_KIND = "api"
+# Makes a key recognisable in a config file, and to secret scanners.
+API_KEY_PREFIX = "vgw_"
+
+
+def _new_secret(kind: str) -> str:
+    prefix = API_KEY_PREFIX if kind == API_KIND else ""
+    return prefix + secrets.token_urlsafe(TOKEN_SECRET_BYTES)
 
 
 def _hash_token(token_text: str) -> str:
@@ -68,6 +82,7 @@ class _TokenStorage:
                 "label": token.label,
                 "token_hash": token.token_hash,
                 "created_at": token.created_at.isoformat(),
+                "kind": token.kind,
             }
             for token in self._tokens
         ]
@@ -90,24 +105,32 @@ class _TokenStorage:
 
 
 class TokenStore(_TokenStorage):
-    def create(self, label: str) -> tuple[DeviceToken, str]:
-        plaintext = secrets.token_urlsafe(TOKEN_SECRET_BYTES)
+    def create(self, label: str, kind: str = DEVICE_KIND) -> tuple[DeviceToken, str]:
+        plaintext = _new_secret(kind)
         record = DeviceToken(
             id=secrets.token_hex(8),
             label=label.strip() or "Unnamed device",
             token_hash=_hash_token(plaintext),
             created_at=datetime.now(UTC),
+            kind=kind,
         )
         self._tokens.append(record)
         self._save()
         self._plaintext_cache[record.id] = plaintext
         return record, plaintext
 
-    def matches(self, candidate: str) -> bool:
+    def find(self, candidate: str) -> DeviceToken | None:
+        """The token whose secret is *candidate*."""
         if not candidate:
-            return False
+            return None
         candidate_hash = _hash_token(candidate)
-        return any(hmac.compare_digest(token.token_hash, candidate_hash) for token in self._tokens)
+        for token in self._tokens:
+            if hmac.compare_digest(token.token_hash, candidate_hash):
+                return token
+        return None
+
+    def matches(self, candidate: str) -> bool:
+        return self.find(candidate) is not None
 
     def revoke(self, token_id: str) -> bool:
         remaining = [token for token in self._tokens if token.id != token_id]
@@ -119,16 +142,17 @@ class TokenStore(_TokenStorage):
         return True
 
     def rotate(self, token_id: str) -> tuple[DeviceToken, str] | None:
-        """Replace *token_id*'s secret in place, keeping its id and label."""
+        """Replace *token_id*'s secret in place, keeping its id, label and kind."""
         for index, token in enumerate(self._tokens):
             if token.id != token_id:
                 continue
-            plaintext = secrets.token_urlsafe(TOKEN_SECRET_BYTES)
+            plaintext = _new_secret(token.kind)
             updated = DeviceToken(
                 id=token.id,
                 label=token.label,
                 token_hash=_hash_token(plaintext),
                 created_at=datetime.now(UTC),
+                kind=token.kind,
             )
             self._tokens[index] = updated
             self._save()
@@ -163,7 +187,12 @@ def _parse_device_token(entry: Any) -> DeviceToken | None:
         created_at = datetime.fromisoformat(raw_created_at)
     except ValueError:
         return None
-    return DeviceToken(id=token_id, label=label, token_hash=token_hash, created_at=created_at)
+    # A file from before API keys has no kind. Any other value gets the lesser
+    # access, so a damaged entry never becomes an administrator.
+    kind = DEVICE_KIND if entry.get("kind", DEVICE_KIND) == DEVICE_KIND else API_KIND
+    return DeviceToken(
+        id=token_id, label=label, token_hash=token_hash, created_at=created_at, kind=kind
+    )
 
 
 def _valid_str(candidate: Any) -> TypeGuard[str]:

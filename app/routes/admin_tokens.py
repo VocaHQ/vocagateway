@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from fastapi import APIRouter, Depends, Response
 from starlette.status import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
 
@@ -11,7 +13,9 @@ from app.schemas import (
     DeviceTokenCreateResponse,
     DeviceTokenEntry,
     DeviceTokenRevokeResponse,
+    TokenKind,
 )
+from app.tokens import DeviceToken
 
 router = APIRouter(dependencies=[Depends(require_token)])
 
@@ -27,10 +31,8 @@ async def list_admin_tokens(
 async def create_admin_token(
     body: DeviceTokenCreateRequest, ctx: GatewayContextDependency
 ) -> DeviceTokenCreateResponse:
-    record, plaintext = ctx.token_store.create(body.label)
-    return DeviceTokenCreateResponse(
-        id=record.id, label=record.label, token=plaintext, created_at=record.created_at
-    )
+    record, plaintext = ctx.token_store.create(body.label, body.kind)
+    return _created(record, plaintext)
 
 
 @router.delete("/v1/admin/tokens/{token_id}", response_model=DeviceTokenRevokeResponse)
@@ -65,6 +67,14 @@ async def rotate_admin_token(
             HTTP_404_NOT_FOUND, "token_not_found", "This device token no longer exists."
         )
     record, plaintext = rotated
+    return _created(record, plaintext)
+
+
+def _created(record: DeviceToken, plaintext: str) -> DeviceTokenCreateResponse:
     return DeviceTokenCreateResponse(
-        id=record.id, label=record.label, token=plaintext, created_at=record.created_at
+        id=record.id,
+        label=record.label,
+        token=plaintext,
+        created_at=record.created_at,
+        kind=cast(TokenKind, record.kind),
     )

@@ -13,11 +13,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.cleanup.base import RESOLVED_MODES
-from app.context import VERSION, GatewayContextDependency, require_token
+from app.context import VERSION, GatewayContextDependency, require_any_token
 from app.schemas import CapabilitiesResponse, CleanupCapability
 from app.text_styles import SUPPORTED_WRITING_STYLES
 
-router = APIRouter(dependencies=[Depends(require_token)])
+router = APIRouter(dependencies=[Depends(require_any_token)])
 
 # Ordered for a picker rather than as a set, so two gateways list them the same.
 STYLE_ORDER = ("raw", "clean", "formal", "casual", "very_casual", "excited")

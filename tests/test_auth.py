@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from starlette.status import (
     HTTP_200_OK,
     HTTP_401_UNAUTHORIZED,
+    HTTP_403_FORBIDDEN,
     HTTP_409_CONFLICT,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
@@ -173,6 +174,35 @@ async def test_no_documented_route_answers_withou_aaaa(
     assert len(checks) > MINIMUM_PROTECTED_ROUTE_COUNT
 
 
+async def test_an_api_key_can_only_transcribe(
+    auth_app: FastAPI, auth_client: httpx.AsyncClient
+) -> None:
+    """Checked against the schema, so a new route refuses API keys unless listed here."""
+    created = await auth_client.post(
+        "/v1/admin/tokens", headers=_auth_header(TOKEN), json={"label": "Script", "kind": "api"}
+    )
+    key = _auth_header(created.json()["token"])
+    routes = [
+        (path, method)
+        for path, operations in auth_app.openapi()["paths"].items()
+        if path not in PUBLIC_PATHS
+        for method in operations
+    ]
+    responses = await asyncio.gather(
+        *[
+            auth_client.request(method.upper(), path.replace("{", "").replace("}", ""), headers=key)
+            for path, method in routes
+        ]
+    )
+    allowed = set()
+    for (path, _), response in zip(routes, responses, strict=True):
+        if response.status_code == HTTP_403_FORBIDDEN:
+            assert response.json()["error"]["code"] == "api_key_not_allowed"
+        else:
+            allowed.add(path)
+    assert allowed == {"/v1/audio/transcriptions", "/v1/capabilities"}
+
+
 async def test_public_routes_answer_without_a_token(
     auth_client: httpx.AsyncClient,
 ) -> None:
@@ -297,3 +327,11 @@ async def test_bootstrap_token_cannot_be_rotated_aa(
 
     still_works = await auth_client.get(ADMIN_STATUS_PATH, headers=auth)
     assert still_works.status_code == HTTP_200_OK
+
+
+def test_the_live_stream_accepts_an_api_key(sync_client: TestClient) -> None:
+    created = sync_client.post(
+        "/v1/admin/tokens", headers=_auth_header(TOKEN), json={"label": "Script", "kind": "api"}
+    )
+    key = created.json()["token"]
+    assert websocket_close_code(sync_client, f"Bearer {key}") is None

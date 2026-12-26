@@ -512,7 +512,11 @@ def token_entries(ctx: GatewayContext) -> list[schemas.DeviceTokenEntry]:
     ]
     entries.extend(
         schemas.DeviceTokenEntry(
-            id=token.id, label=token.label, created_at=token.created_at, revocable=True
+            id=token.id,
+            label=token.label,
+            created_at=token.created_at,
+            revocable=True,
+            kind=cast(schemas.TokenKind, token.kind),
         )
         for token in ctx.token_store.all()
     )

@@ -183,6 +183,7 @@ async def test_tokens_list_starts_with_only_the_b_aa(
             LABEL_KEY: "Bootstrap token (VOCAGATEWAY_TOKEN / token file)",
             "created_at": None,
             "revocable": False,
+            "kind": "device",
         }
     ]
 

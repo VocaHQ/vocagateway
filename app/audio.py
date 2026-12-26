@@ -29,18 +29,38 @@ SILENCE_RMS_THRESHOLD = 20
 MAXIMUM_FFMPEG_ERROR_LENGTH = 160
 FFMPEG_REAP_SECONDS = 5
 WAV_SUFFIX = ".wav"
+M4A_SUFFIX = ".m4a"
 MINIMUM_AUDIO_UPLOAD_BYTES = 128
 
 ALLOWED_AUDIO_TYPES: MappingProxyType[str, str] = MappingProxyType(
     {
-        "audio/mp4": ".m4a",
-        "audio/m4a": ".m4a",
-        "audio/x-m4a": ".m4a",
+        "audio/mp4": M4A_SUFFIX,
+        "audio/m4a": M4A_SUFFIX,
+        "audio/x-m4a": M4A_SUFFIX,
         "audio/x-caf": ".caf",
-        "audio/wav": ".wav",
-        "audio/wave": ".wav",
+        "audio/wav": WAV_SUFFIX,
+        "audio/wave": WAV_SUFFIX,
         "audio/webm": ".webm",
         "audio/ogg": ".ogg",
+    }
+)
+# What arrives as a file rather than from a Voca recorder: the formats OpenAI's
+# endpoint takes, under the names curl, browsers and Python give them.
+FILE_AUDIO_TYPES: MappingProxyType[str, str] = MappingProxyType(
+    {
+        **ALLOWED_AUDIO_TYPES,
+        "audio/x-wav": WAV_SUFFIX,
+        "audio/vnd.wave": WAV_SUFFIX,
+        "audio/mpeg": ".mp3",
+        "audio/mp3": ".mp3",
+        "audio/mpga": ".mpga",
+        "audio/mp4a-latm": M4A_SUFFIX,
+        "audio/flac": ".flac",
+        "audio/x-flac": ".flac",
+        "audio/opus": ".opus",
+        "video/mp4": ".mp4",
+        "video/mpeg": ".mpeg",
+        "video/webm": ".webm",
     }
 )
 

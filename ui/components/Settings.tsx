@@ -102,10 +102,10 @@ function Devices() {
   const base = (device: DeviceToken) => `/v1/admin/tokens/${encodeURIComponent(device.id)}`;
   return (
     <Card title="Devices">
-      <p>Create a device token on Pair &amp; test. Revoking one signs out only that device.</p>
+      <p>Create a device token on Pair &amp; test. Revoking one signs out only that device. A paired device has full access; for other software, create a key on API.</p>
       {error && <p className="notice failed">{error}</p>}
       <ul className="plain">
-        {data?.map((device) => (
+        {data?.filter((token) => token.kind === "device").map((device) => (
           <li key={device.id}>
             <span>
               {device.label}
