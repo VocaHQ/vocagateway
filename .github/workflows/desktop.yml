@@ -79,6 +79,11 @@ jobs:
         run: npm run build -- --bundles "${BUNDLES}" -- --locked
         env:
           BUNDLES: ${{ matrix.bundles }}
+      # Packing changes the server's files: links become copies. An engine that
+      # loaded before may not load from the finished app.
+      - name: Test the server inside the app
+        if: runner.os == 'macOS'
+        run: src-tauri/target/release/bundle/macos/VocaGateway.app/Contents/Resources/server/vocagateway-server --self-test
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: vocagateway-desktop-${{ matrix.name }}
