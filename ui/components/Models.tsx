@@ -6,7 +6,7 @@ import { api, useApi } from "../lib/api.ts";
 import { bytes, languageName } from "../lib/format.ts";
 import { NO_FILTERS, selectModels, type Filters } from "../lib/models.ts";
 import type { Model } from "../lib/types.ts";
-import { Card, Chip, Dialog, Field, Loading, PageHead, Progress, useAction } from "./ui.tsx";
+import { Card, Chip, Dialog, Field, Loading, PageHead, Progress, useAction, useConfirm } from "./ui.tsx";
 
 const path = (model: Model, action = "") =>
   `/v1/admin/models/${encodeURIComponent(model.id)}${action}`;
@@ -105,6 +105,7 @@ function Rating({ label, value }: { label: string; value: number }) {
 function ModelRow(props: { model: Model; reload: () => Promise<void>; onOpen: () => void }) {
   const { model, reload } = props;
   const { busy, run } = useAction();
+  const confirm = useConfirm();
   const act = (action: () => Promise<unknown>, done?: string) =>
     run(async () => {
       await action();
@@ -156,7 +157,7 @@ function ModelRow(props: { model: Model; reload: () => Promise<void>; onOpen: ()
             className="quiet"
             disabled={busy}
             onClick={async () => {
-              if (await confirm(`Delete ${model.label} from this machine? You can download it again.`))
+              if (await confirm({ title: `Delete ${model.label}?`, detail: `This frees ${bytes(model.size_bytes)} on this machine. You can download it again later.`, action: "Delete" }))
                 void act(() => api(path(model), "DELETE"), `${model.label} deleted.`);
             }}
           >

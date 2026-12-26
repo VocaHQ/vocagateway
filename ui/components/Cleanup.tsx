@@ -7,7 +7,7 @@ import { describeCleanup } from "../lib/cleanup.ts";
 import { diffWords } from "../lib/diff.ts";
 import { bytes, languageName } from "../lib/format.ts";
 import type { CleanupConfig, CleanupModel, CleanupOutcome } from "../lib/types.ts";
-import { Card, Changes, Field, Loading, PageHead, Progress, Switch, useAction } from "./ui.tsx";
+import { Card, Changes, Field, Loading, PageHead, Progress, Switch, useAction, useConfirm } from "./ui.tsx";
 
 const STATES: Record<CleanupConfig["state"], string> = {
   disabled: "Off",
@@ -119,6 +119,7 @@ export function Cleanup() {
 
 function CleanupRow({ model, reload }: { model: CleanupModel; reload: () => Promise<void> }) {
   const { busy, run } = useAction();
+  const confirm = useConfirm();
   const base = `/v1/admin/cleanup/models/${encodeURIComponent(model.id)}`;
   const act = (action: () => Promise<unknown>, done?: string) =>
     run(async () => { await action(); await reload(); }, done);
@@ -141,7 +142,7 @@ function CleanupRow({ model, reload }: { model: CleanupModel; reload: () => Prom
         )}
         {model.state === "installed" && (
           <button type="button" className="quiet" disabled={busy} onClick={async () => {
-            if (await confirm(`Delete ${model.label} from this machine?`)) void act(() => api(base, "DELETE"), `${model.label} deleted.`);
+            if (await confirm({ title: `Delete ${model.label}?`, detail: `This frees ${bytes(model.size_bytes)} on this machine. You can download it again later.`, action: "Delete" })) void act(() => api(base, "DELETE"), `${model.label} deleted.`);
           }}>Delete</button>
         )}
       </div>

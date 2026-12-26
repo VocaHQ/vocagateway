@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- The square mark from app/webui/voca-logo.svg on the rounded tile desktop icons use.
+  <!-- The Voca mark from web/assets/brand on the rounded tile desktop icons use.
        Regenerate the other files here with: npx tauri icon src-tauri/icons/icon.svg -->
   <rect x="72" y="72" width="880" height="880" rx="196" fill="#0F6B57"/>
   <g transform="translate(112 115) scale(1.75)">

@@ -6,12 +6,16 @@ import { api, useApi } from "../lib/api.ts";
 import { example, isLocal, LANGUAGES, speechExample, type Language } from "../lib/examples.ts";
 import type { DeviceToken, Health } from "../lib/types.ts";
 import type { Go } from "./Shell.tsx";
-import { Card, Chip, copyText, Dialog, Field, PageHead, useAction } from "./ui.tsx";
+import { Card, Chip, copyText, Dialog, Field, PageHead, useAction, useConfirm } from "./ui.tsx";
 
 const DOCS = "https://github.com/VocaHQ/vocagateway/blob/main/docs/api.md";
 
 // What a key may be allowed to do.
 const PERMISSIONS: Record<string, string> = { transcribe: "Transcribe", speak: "Speak" };
+const EXPLAINED: Record<string, string> = {
+  transcribe: "Send recordings and get text back.",
+  speak: "Turn text into speech with your voice models.",
+};
 
 export function Api({ go }: { go: Go }) {
   return (
@@ -28,13 +32,15 @@ export function Api({ go }: { go: Go }) {
 
 function Keys() {
   const { data, error, reload } = useApi<DeviceToken[]>("/v1/admin/tokens");
-  const [created, setCreated] = useState<{ label: string; token: string } | null>(null);
+  const [creating, setCreating] = useState(false);
   const { busy, run } = useAction();
+  const confirm = useConfirm();
   const keys = data?.filter((token) => token.kind === "api");
   return (
-    <Card title="API keys">
+    <Card title="API keys" aside={<button type="button" className="primary" onClick={() => setCreating(true)}>Create key</button>}>
       <p>A key does only what you allow here. It cannot change settings, models or other keys. Give each app its own.</p>
       {error && <p className="notice failed">{error}</p>}
+      {keys?.length === 0 && <p className="empty">No keys yet. Create one for the first app that will use this gateway.</p>}
       {keys && keys.length > 0 && (
         <ul className="plain">
           {keys.map((key) => (
@@ -48,7 +54,7 @@ function Keys() {
               </span>
               <span className="row">
                 <button type="button" className="quiet" disabled={busy} onClick={async () => {
-                  if (await confirm(`Revoke ${key.label}? Apps using it stop working at once.`))
+                  if (await confirm({ title: `Revoke ${key.label}?`, detail: "Apps using this key stop working at once. This cannot be undone.", action: "Revoke" }))
                     void run(async () => {
                       await api(`/v1/admin/tokens/${encodeURIComponent(key.id)}`, "DELETE");
                       await reload();
@@ -59,31 +65,60 @@ function Keys() {
           ))}
         </ul>
       )}
-      <form className="inline-form" action={(form) => run(async () => {
-        const label = String(form.get("label")).trim();
-        const permissions = form.getAll("permission");
-        if (!permissions.length) throw new Error("Choose what this key may do.");
-        setCreated(await api("/v1/admin/tokens", "POST", { label, kind: "api", permissions }));
-        await reload();
-      })}>
+      {creating && <NewKey reload={reload} onClose={() => setCreating(false)} />}
+    </Card>
+  );
+}
+
+function NewKey({ reload, onClose }: { reload: () => Promise<void>; onClose: () => void }) {
+  const [created, setCreated] = useState<{ label: string; token: string } | null>(null);
+  const { busy, run } = useAction();
+  if (created) {
+    return (
+      <Dialog
+        key="created"
+        title={`Key for ${created.label}`}
+        onClose={onClose}
+        keep
+        actions={<button type="button" className="primary" onClick={() => run(() => copyText(created.token), "Key copied.")}>Copy key</button>}
+      >
+        <p>Copy it now. The gateway keeps only a fingerprint, so it cannot show the key again.</p>
+        <code className="block secret">{created.token}</code>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog
+      key="new"
+      title="Create an API key"
+      onClose={onClose}
+      actions={<button form="new-key" className="primary" disabled={busy}>{busy ? "Creating" : "Create key"}</button>}
+    >
+      <form id="new-key" onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void run(async () => {
+          const label = String(form.get("label")).trim();
+          const permissions = form.getAll("permission");
+          if (!permissions.length) throw new Error("Choose what this key may do.");
+          setCreated(await api("/v1/admin/tokens", "POST", { label, kind: "api", permissions }));
+          await reload();
+        });
+      }}>
         <Field label="What will use this key?">
           <input name="label" required maxLength={100} placeholder="Meeting notes script" />
         </Field>
-        {Object.entries(PERMISSIONS).map(([name, label]) => (
-          <label key={name} className="check">
-            <input type="checkbox" name="permission" value={name} defaultChecked={name === "transcribe"} /> {label}
-          </label>
-        ))}
-        <button className="primary" disabled={busy}>Create key</button>
+        <fieldset>
+          <legend>It may</legend>
+          {Object.entries(PERMISSIONS).map(([name, label]) => (
+            <label key={name} className="option">
+              <input type="checkbox" name="permission" value={name} defaultChecked={name === "transcribe"} />
+              <span>{label}<small>{EXPLAINED[name]}</small></span>
+            </label>
+          ))}
+        </fieldset>
       </form>
-      {created && (
-        <Dialog title={`Key for ${created.label}`} onClose={() => setCreated(null)}>
-          <p>Copy it now. The gateway keeps only a fingerprint, so it cannot show the key again.</p>
-          <code className="block secret">{created.token}</code>
-          <button type="button" className="primary" onClick={() => run(() => copyText(created.token), "Key copied.")}>Copy key</button>
-        </Dialog>
-      )}
-    </Card>
+    </Dialog>
   );
 }
 

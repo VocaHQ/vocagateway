@@ -150,6 +150,7 @@ function PairCard() {
       )}
       {enlarged && qr && (
         <Dialog title="Scan in VocaPhone" onClose={() => setEnlarged(false)}>
+          <p>It contains a live token. Keep it off shared screens and recordings.</p>
           <img className="qr-large" src={qr} alt={`Pairing code for ${pairing?.url}`} />
         </Dialog>
       )}

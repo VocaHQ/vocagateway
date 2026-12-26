@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -21,15 +22,19 @@ export const useToast = () => useContext(ToastContext);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ message: string; failed: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const region = useRef<HTMLDivElement>(null);
   const notify = useCallback<Notify>((message, failed = false) => {
     clearTimeout(timer.current);
     setToast({ message, failed });
+    // Shown again each time, which puts it above a dialog opened since.
+    region.current?.hidePopover?.();
+    region.current?.showPopover?.();
     timer.current = setTimeout(() => setToast(null), 5000);
   }, []);
   return (
     <ToastContext value={notify}>
       {children}
-      <div className="toast-region" role="status" aria-live="polite">
+      <div ref={region} popover="manual" className="toast-region" role="status" aria-live="polite">
         {toast && <div className={toast.failed ? "toast failed" : "toast"}>{toast.message}</div>}
       </div>
     </ToastContext>
@@ -161,27 +166,101 @@ export function Changes({ pieces }: { pieces: Piece[] }) {
   );
 }
 
-export function Dialog(props: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * A dialog over the page. `actions` stay in view below what scrolls. With `keep`,
+ * a click beside it does not close it: for what is shown only once.
+ */
+export function Dialog(props: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  actions?: ReactNode;
+  keep?: boolean;
+}) {
   const element = useRef<HTMLDialogElement>(null);
-  useEffect(() => element.current?.showModal(), []);
+  const title = useId();
+  useEffect(() => {
+    element.current?.showModal();
+    // The browser would choose the Close button.
+    element.current?.querySelector<HTMLElement>("input, .dialog-actions button")?.focus();
+  }, []);
   return (
     <dialog
       ref={element}
-      aria-label={props.title}
+      aria-labelledby={title}
       onClose={props.onClose}
-      onClick={(event) => event.target === element.current && element.current?.close()}
+      onClick={(event) => !props.keep && event.target === element.current && element.current?.close()}
     >
-      <div className="dialog-body">
-        <div className="card-head">
-          <h2>{props.title}</h2>
-          <button type="button" className="quiet" onClick={() => element.current?.close()}>
-            Close
+      <div className="dialog-frame">
+        <header className="dialog-head">
+          <h2 id={title}>{props.title}</h2>
+          <button type="button" className="quiet icon" aria-label="Close" onClick={() => element.current?.close()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
-        </div>
-        {props.children}
+        </header>
+        <div className="dialog-body">{props.children}</div>
+        {props.actions && <footer className="dialog-actions">{props.actions}</footer>}
       </div>
     </dialog>
   );
+}
+
+interface Question {
+  title: string;
+  detail: string;
+  /** What the button does, such as "Delete". */
+  action: string;
+}
+const ConfirmContext = createContext<(question: Question) => Promise<boolean>>(async () => false);
+/** Asks before something that cannot be undone. Always `await` the answer. */
+export const useConfirm = () => useContext(ConfirmContext);
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const element = useRef<HTMLDialogElement>(null);
+  const answer = useRef<(yes: boolean) => void>(() => {});
+  const [question, setQuestion] = useState<Question | null>(null);
+  const ask = useCallback((next: Question) => new Promise<boolean>((resolve) => {
+    answer.current(false);
+    answer.current = resolve;
+    setQuestion(next);
+    const dialog = element.current!;
+    dialog.returnValue = "";
+    if (!dialog.open) dialog.showModal();
+  }), []);
+  return (
+    <ConfirmContext value={ask}>
+      {children}
+      <dialog
+        ref={element}
+        className="confirm"
+        role="alertdialog"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-detail"
+        onClose={() => answer.current(element.current?.returnValue === "yes")}
+        onClick={(event) => event.target === element.current && element.current?.close()}
+      >
+        <form method="dialog" className="dialog-frame">
+          <div className="dialog-body">
+            <h2 id="confirm-title">{question?.title}</h2>
+            <p id="confirm-detail">{question?.detail}</p>
+          </div>
+          <footer className="dialog-actions">
+            {/* First, so that Enter on a dialog nobody read changes nothing. */}
+            <button value="" autoFocus>Cancel</button>
+            <button value="yes" className="danger">{question?.action}</button>
+          </footer>
+        </form>
+      </dialog>
+    </ConfirmContext>
+  );
+}
+
+export function saveFile(content: Blob, name: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(content);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 export async function copyText(text: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { action, h, keyed } from "./dom.js";
+import { action, confirm, h, keyed } from "./dom.js";
 import { cancel, download, library, onLibraryChange, remove, use } from "./library.js";
 
 const FILTERS = { recommended: "Recommended", installed: "Installed", all: "All" };
@@ -21,7 +21,7 @@ function buttons(model) {
     return [button("Download", () => download(model.id), "primary")];
   }
   const uninstall = button("Delete", async () => {
-    if (await confirm(`Delete ${model.label}? You can download it again later.`)) await remove(model.id);
+    if (await confirm({ title: `Delete ${model.label}?`, detail: `This frees ${size(model.size_bytes)} on this computer. You can download it again later.`, act: "Delete" })) await remove(model.id);
   });
   if (model.active) return [h("span", { class: "in-use" }, "In use"), uninstall];
   return [button("Use", () => use(model.id), "primary"), uninstall];

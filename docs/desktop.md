@@ -28,12 +28,11 @@ transcribes.
 The shell starts the packaged server and waits for it to report its address and
 token. It then opens the app's page, already signed in. That page may call a
 fixed list of shell commands. The gateway's own web UI, under **Settings →
-Advanced settings**, may only show a message dialog, which is how it asks
-before deleting something. If the shell quits or crashes, the server notices
+Advanced settings**, may call none of them. If the shell quits or crashes, the server notices
 its input closing and stops too.
 
-In the app, `confirm()` returns a promise. Always write `await confirm(…)`:
-without it, the answer counts as yes.
+Both UIs ask with a dialog of their own, never the browser's. Always write
+`await confirm(…)`: without it, the answer counts as yes.
 
 ## Using it
 
@@ -50,7 +49,8 @@ without it, the answer counts as yes.
 - **Phones** shows the pairing code. Network access is **off** at first, so the
   gateway answers only this computer. Turning it on is what makes Windows ask
   about the firewall.
-- **Settings** has start at login, the port, updates, the log and Quit.
+- **Logs** shows what the gateway did since it started, and opens the log file.
+- **Settings** has start at login, the port, updates and Quit.
 
 Closing the window leaves the gateway running for phones and other apps, unless
 you turn that off in Settings. A gateway that crashes after running for a minute

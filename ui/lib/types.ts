@@ -190,3 +190,12 @@ export type TestRun = {
   cleanup: CleanupOutcome | null;
   cleanup_ms: number;
 };
+
+export interface LogEntry {
+  id: number;
+  time: string;
+  level: "info" | "warning" | "error";
+  area: string;
+  message: string;
+  count: number;
+}

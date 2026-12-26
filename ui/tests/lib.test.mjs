@@ -10,6 +10,7 @@ import { byModel, niceCeiling, percentile, speed, stages, successRate, summarise
 import { example, isLocal, LANGUAGES, speechExample } from "../lib/examples.ts";
 import { samples } from "../lib/player.ts";
 import { isLinuxWebKit, wav } from "../lib/recorder.ts";
+import { filterLogs, logText } from "../lib/logs.ts";
 
 const model = (id, extra = {}) => ({
   id, label: id, engine: "sherpa-onnx", family: "F", vendor: null, quality: "", size_bytes: 1,
@@ -153,4 +154,14 @@ test("a sample split between two chunks is put back together", () => {
   const second = samples(bytes.slice(3), first.odd);
   assert.deepEqual([...first.levels, ...second.levels], [0.5, -1, 0.25]);
   assert.equal(second.odd.length, 0);
+});
+
+test("logs are filtered, newest first, and written as lines", () => {
+  const entry = (id, level, message, count = 1) => ({ id, time: "2026-12-26T10:00:00Z", level, area: "models", message, count });
+  const entries = [entry(1, "info", "Downloaded A."), entry(2, "warning", "Dropped."), entry(3, "error", "Failed.", 4)];
+  assert.deepEqual(filterLogs(entries, "all", "").map(({ id }) => id), [3, 2, 1]);
+  assert.deepEqual(filterLogs(entries, "warning", "").map(({ id }) => id), [3, 2]);
+  assert.deepEqual(filterLogs(entries, "error", "").map(({ id }) => id), [3]);
+  assert.deepEqual(filterLogs(entries, "all", "MODELS down").map(({ id }) => id), [1]);
+  assert.equal(logText(entries.slice(2)), "2026-12-26T10:00:00Z ERROR models: Failed. (4 times)\n");
 });
