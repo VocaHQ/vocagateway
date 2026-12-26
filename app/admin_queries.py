@@ -15,6 +15,7 @@ from app.engine_state import active_model_path, available_engines, engine_id
 from app.runtime_config import DEFAULT_IDLE_OFFLOAD_MINUTES
 from app.serializers import metrics_status, model_covers
 from app.system import SystemInfo, detect_system, is_cpu_only
+from app.tokens import API_KIND, KEY_PERMISSIONS
 
 DARWIN_OS_NAME = "Darwin"
 PYTHON_PACKAGE_PATH = "Python package"
@@ -517,6 +518,11 @@ def token_entries(ctx: GatewayContext) -> list[schemas.DeviceTokenEntry]:
             created_at=token.created_at,
             revocable=True,
             kind=cast(schemas.TokenKind, token.kind),
+            permissions=[
+                name
+                for name in KEY_PERMISSIONS
+                if token.kind == API_KIND and name in token.permissions
+            ],
         )
         for token in ctx.token_store.all()
     )

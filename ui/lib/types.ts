@@ -156,6 +156,7 @@ export type DeviceToken = {
   created_at: string | null;
   revocable: boolean;
   kind: "device" | "api";
+  permissions: string[];
 };
 export type Pairing = { url: string; payload: string; candidates: string[]; saved: string[] };
 export type TestRun = {

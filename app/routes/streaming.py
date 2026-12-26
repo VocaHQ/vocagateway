@@ -16,6 +16,7 @@ from app import context, errors, scripts, serializers
 from app.cleanup.base import MODE_INHERIT, REQUESTABLE_MODES, CleanupOptions, CleanupStatus
 from app.models.base import StreamingEngine, TranscriptionEngine
 from app.service import ENGINE_OVERLOADED
+from app.tokens import TRANSCRIBE
 
 router = APIRouter()
 
@@ -53,13 +54,18 @@ class PendingFinal:
     started_at: float
 
 
+def _may_transcribe(ctx: context.GatewayContext, websocket: WebSocket) -> bool:
+    credentials = context.bearer_credentials(websocket.headers.get("authorization"))
+    return TRANSCRIBE in (ctx.permissions(credentials) or ())
+
+
 class _StreamGate:
     @classmethod
     async def engine_or_close(
         cls, websocket: WebSocket, selected_engine: TranscriptionEngine
     ) -> StreamingEngine | None:
         ctx: context.GatewayContext = websocket.app.state.ctx
-        if not ctx.token_is_valid(websocket.headers.get("authorization")):
+        if not _may_transcribe(ctx, websocket):
             await websocket.close(code=WEBSOCKET_UNAUTHORIZED_CODE, reason="Unauthorized")
             return None
         if isinstance(selected_engine, StreamingEngine) and selected_engine.supports_streaming:
@@ -374,7 +380,7 @@ async def stream_transcription(websocket: WebSocket) -> None:
     zipformer model.
     """
     ctx: context.GatewayContext = websocket.app.state.ctx
-    if not ctx.token_is_valid(websocket.headers.get("authorization")):
+    if not _may_transcribe(ctx, websocket):
         await websocket.close(code=WEBSOCKET_UNAUTHORIZED_CODE, reason="Unauthorized")
         return
     pending = None

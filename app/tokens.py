@@ -15,8 +15,8 @@ never-persisted cache of recently created plaintexts, cleared on revoke and
 naturally gone on restart.
 
 A token is one of two kinds. A `device` token is a paired client with full
-access. An `api` token is a key for other software: it can transcribe, and
-nothing else (see `app/context.py`).
+access. An `api` token is a key for other software: it has only the permissions
+it was created with, and can never manage the gateway (see `app/context.py`).
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ import json
 import os
 import secrets
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,11 +41,18 @@ class DeviceToken:
     token_hash: str
     created_at: datetime
     kind: str = "device"
+    permissions: frozenset[str] = frozenset()
 
 
 TOKEN_SECRET_BYTES = 32
 DEVICE_KIND = "device"
 API_KIND = "api"
+MANAGE = "manage"
+TRANSCRIBE = "transcribe"
+SPEAK = "speak"
+# What an API key may be given, in the order shown.
+KEY_PERMISSIONS = (TRANSCRIBE, SPEAK)
+FULL_ACCESS = frozenset((MANAGE, *KEY_PERMISSIONS))
 # Makes a key recognisable in a config file, and to secret scanners.
 API_KEY_PREFIX = "vgw_"
 
@@ -83,6 +91,7 @@ class _TokenStorage:
                 "token_hash": token.token_hash,
                 "created_at": token.created_at.isoformat(),
                 "kind": token.kind,
+                "permissions": sorted(token.permissions),
             }
             for token in self._tokens
         ]
@@ -92,7 +101,7 @@ class _TokenStorage:
         self._write_and_replace(descriptor, temporary_name, payload)
 
     def _write_and_replace(
-        self, descriptor: int, temp_name: str, payload: list[dict[str, str]]
+        self, descriptor: int, temp_name: str, payload: list[dict[str, Any]]
     ) -> None:
         with os.fdopen(descriptor, "w", encoding="utf-8") as token_file:
             json.dump(payload, token_file, indent=2)
@@ -105,7 +114,12 @@ class _TokenStorage:
 
 
 class TokenStore(_TokenStorage):
-    def create(self, label: str, kind: str = DEVICE_KIND) -> tuple[DeviceToken, str]:
+    def create(
+        self,
+        label: str,
+        kind: str = DEVICE_KIND,
+        permissions: Iterable[str] = (TRANSCRIBE,),
+    ) -> tuple[DeviceToken, str]:
         plaintext = _new_secret(kind)
         record = DeviceToken(
             id=secrets.token_hex(8),
@@ -113,6 +127,7 @@ class TokenStore(_TokenStorage):
             token_hash=_hash_token(plaintext),
             created_at=datetime.now(UTC),
             kind=kind,
+            permissions=_granted(kind, permissions),
         )
         self._tokens.append(record)
         self._save()
@@ -153,6 +168,7 @@ class TokenStore(_TokenStorage):
                 token_hash=_hash_token(plaintext),
                 created_at=datetime.now(UTC),
                 kind=token.kind,
+                permissions=token.permissions,
             )
             self._tokens[index] = updated
             self._save()
@@ -190,9 +206,22 @@ def _parse_device_token(entry: Any) -> DeviceToken | None:
     # A file from before API keys has no kind. Any other value gets the lesser
     # access, so a damaged entry never becomes an administrator.
     kind = DEVICE_KIND if entry.get("kind", DEVICE_KIND) == DEVICE_KIND else API_KIND
+    # A key from before permissions was made to transcribe.
+    listed = entry.get("permissions", [TRANSCRIBE])
     return DeviceToken(
-        id=token_id, label=label, token_hash=token_hash, created_at=created_at, kind=kind
+        id=token_id,
+        label=label,
+        token_hash=token_hash,
+        created_at=created_at,
+        kind=kind,
+        permissions=_granted(kind, listed if isinstance(listed, list) else ()),
     )
+
+
+def _granted(kind: str, permissions: Iterable[Any]) -> frozenset[str]:
+    if kind == DEVICE_KIND:
+        return FULL_ACCESS
+    return frozenset(name for name in KEY_PERMISSIONS if name in permissions)
 
 
 def _valid_str(candidate: Any) -> TypeGuard[str]:

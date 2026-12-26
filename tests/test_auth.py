@@ -174,14 +174,31 @@ async def test_no_documented_route_answers_withou_aaaa(
     assert len(checks) > MINIMUM_PROTECTED_ROUTE_COUNT
 
 
-async def test_an_api_key_can_only_transcribe(
-    auth_app: FastAPI, auth_client: httpx.AsyncClient
+async def _create_key(client: httpx.AsyncClient, *permissions: str) -> dict[str, str]:
+    body: dict[str, object] = {"label": "Script", "kind": "api"}
+    if permissions:
+        body["permissions"] = permissions
+    created = await client.post("/v1/admin/tokens", headers=_auth_header(TOKEN), json=body)
+    return _auth_header(created.json()["token"])
+
+
+@pytest.mark.parametrize(
+    ("permissions", "expected"),
+    [
+        ((), {"/v1/audio/transcriptions"}),
+        (("transcribe",), {"/v1/audio/transcriptions"}),
+        (("speak",), set()),
+        (("transcribe", "speak"), {"/v1/audio/transcriptions"}),
+    ],
+)
+async def test_an_api_key_reaches_only_what_it_was_given(
+    auth_app: FastAPI,
+    auth_client: httpx.AsyncClient,
+    permissions: tuple[str, ...],
+    expected: set[str],
 ) -> None:
     """Checked against the schema, so a new route refuses API keys unless listed here."""
-    created = await auth_client.post(
-        "/v1/admin/tokens", headers=_auth_header(TOKEN), json={"label": "Script", "kind": "api"}
-    )
-    key = _auth_header(created.json()["token"])
+    key = await _create_key(auth_client, *permissions)
     routes = [
         (path, method)
         for path, operations in auth_app.openapi()["paths"].items()
@@ -200,7 +217,19 @@ async def test_an_api_key_can_only_transcribe(
             assert response.json()["error"]["code"] == "api_key_not_allowed"
         else:
             allowed.add(path)
-    assert allowed == {"/v1/audio/transcriptions", "/v1/capabilities"}
+    assert allowed == expected | {"/v1/capabilities"}
+
+
+@pytest.mark.parametrize("permissions", [[], ["manage"], ["transcribe", "manage"]])
+async def test_a_key_needs_a_known_permission(
+    auth_client: httpx.AsyncClient, permissions: list[str]
+) -> None:
+    response = await auth_client.post(
+        "/v1/admin/tokens",
+        headers=_auth_header(TOKEN),
+        json={"label": "Script", "kind": "api", "permissions": permissions},
+    )
+    assert response.status_code == httpx.codes.UNPROCESSABLE_ENTITY
 
 
 async def test_public_routes_answer_without_a_token(
@@ -335,3 +364,13 @@ def test_the_live_stream_accepts_an_api_key(sync_client: TestClient) -> None:
     )
     key = created.json()["token"]
     assert websocket_close_code(sync_client, f"Bearer {key}") is None
+
+
+def test_the_live_stream_refuses_a_key_that_can_only_speak(sync_client: TestClient) -> None:
+    created = sync_client.post(
+        "/v1/admin/tokens",
+        headers=_auth_header(TOKEN),
+        json={"label": "Script", "kind": "api", "permissions": ["speak"]},
+    )
+    key = created.json()["token"]
+    assert websocket_close_code(sync_client, f"Bearer {key}") == WEBSOCKET_UNAUTHORIZED_CODE

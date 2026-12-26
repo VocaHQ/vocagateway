@@ -17,6 +17,7 @@ from starlette import status
 from app import audio, context, errors, schemas, service, subtitles
 from app.cleanup.base import MODE_CONSERVATIVE, MODE_OFF, RESOLVED_MODES, CleanupOptions
 from app.models.base import Segment
+from app.tokens import TRANSCRIBE
 
 _LANGUAGE_PATTERN = re.compile(r"^(?:[A-Za-z-]+|hinglish_roman)$")
 _TRUTHY = frozenset(("true", "1", "yes"))
@@ -98,12 +99,8 @@ class _GuardedUploadHandler:
 
     async def __call__(self, request: Request) -> Response:
         ctx = context.get_context(request)
-        if not ctx.token_is_valid(request.headers.get("authorization")):
-            raise errors.APIProblem(
-                status.HTTP_401_UNAUTHORIZED,
-                "unauthorized",
-                "A valid bearer token is required.",
-            )
+        credentials = context.bearer_credentials(request.headers.get("authorization"))
+        ctx.authorize(credentials, TRANSCRIBE)
         _UploadLimit.reject_oversized_multipart(request, ctx)
         return await self.original(request)
 
@@ -125,7 +122,7 @@ class _EarlyUploadLimitRoute(APIRoute):
 router = APIRouter(
     route_class=_EarlyUploadLimitRoute,
     dependencies=[
-        Depends(context.require_any_token),
+        Depends(context.require_transcribe),
         Depends(_UploadLimit.reject_oversized_multipart),
     ],
 )

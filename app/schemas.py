@@ -20,6 +20,7 @@ from app.runtime_config import (
 )
 
 TokenKind = Literal["device", "api"]
+KeyPermission = Literal["transcribe", "speak"]
 DEFAULT_TOKEN_KIND: TokenKind = "device"
 
 MAXIMUM_LANGUAGE_TAG_LENGTH = 20
@@ -372,14 +373,17 @@ class DeviceTokenEntry(BaseModel):
     created_at: datetime | None
     revocable: bool
     kind: TokenKind = DEFAULT_TOKEN_KIND
+    # Listed for API keys. A device has full access.
+    permissions: list[str] = []
 
 
 class DeviceTokenCreateRequest(BaseModel):
     model_config = ConfigDict(extra=FORBID_EXTRA_FIELDS)
 
     label: str = Field(min_length=1, max_length=100)
-    # `device` pairs a client with full access; `api` can only transcribe.
+    # `device` pairs a client with full access; `api` gets only `permissions`.
     kind: TokenKind = DEFAULT_TOKEN_KIND
+    permissions: list[KeyPermission] = Field(default=["transcribe"], min_length=1)
 
 
 class DeviceTokenCreateResponse(BaseModel):
