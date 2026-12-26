@@ -65,11 +65,11 @@ def check(server: subprocess.Popen[str]) -> None:
 
 
 def check_web_ui(url: str) -> None:
-    """The gateway serves its classic page when the package lacks the new one."""
+    """The page must load its scripts from the packaged build."""
     with urllib.request.urlopen(url, timeout=WAIT_SECONDS) as response:
         scripts = re.findall(r'src="/(assets/dist/[^"]+\.js)"', response.read().decode())
     if not scripts:
-        raise SystemExit("the server serves the classic web interface, not the new one")
+        raise SystemExit("the web interface loads no scripts from /assets/dist")
     for script in scripts:
         with urllib.request.urlopen(url + script, timeout=WAIT_SECONDS) as response:
             response.read()

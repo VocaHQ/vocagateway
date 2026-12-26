@@ -230,15 +230,14 @@ def _check_ffmpeg() -> None:
 
 
 def _check_app() -> None:
-    from app import main, templating
+    from app import main
     from app.catalog import DEFAULT_CATALOG
 
     if not DEFAULT_CATALOG:
         raise RuntimeError("the model catalog is empty")
     for path in (
-        main.WEBUI_DIR / "index.html",
         main.WEBUI_DIST_DIR / "index.html",
-        templating.TEMPLATES_DIR,
+        main.WEBUI_DIR / "theme-boot.js",
         UI_DIR / "index.html",
     ):
         if not path.exists():

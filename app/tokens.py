@@ -53,10 +53,6 @@ class _TokenStorage:
     def all(self) -> list[DeviceToken]:
         return list(self._tokens)
 
-    def cached_entries(self) -> list[DeviceToken]:
-        """Device tokens whose plaintext is still available for QR display."""
-        return [token for token in self._tokens if token.id in self._plaintext_cache]
-
     def cached_plaintext(self, token_id: str) -> str | None:
         """The plaintext for *token_id*, if created (and not revoked) in this process."""
         return self._plaintext_cache.get(token_id)

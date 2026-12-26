@@ -97,8 +97,8 @@ def test_it_serves_the_apps_page_beside_the_gateway(
         # The page talks to the shell over `ipc`; only the shell may frame or script it.
         assert "ipc:" in page.headers["content-security-policy"]
         assert page.headers["cache-control"] == "no-cache"
-    with urllib_request.urlopen(f"{base}/", timeout=WAIT_SECONDS) as admin:
-        assert "ipc:" not in admin.headers["content-security-policy"]
+    with urllib_request.urlopen(f"{base}/health/live", timeout=WAIT_SECONDS) as gateway:
+        assert "ipc:" not in gateway.headers["content-security-policy"]
     for path in ("missing.js", "..%2Fserver%2Fentry.py"):
         with pytest.raises(HTTPError) as refusal:
             urllib_request.urlopen(f"{base}/desktop/{path}", timeout=WAIT_SECONDS)
@@ -161,14 +161,12 @@ def test_the_app_has_the_gateways_version() -> None:
 
 
 def test_the_shell_signs_in_with_the_key_the_web_ui_reads() -> None:
-    script = (ROOT / "app" / "webui" / "app.js").read_text(encoding="utf-8")
     web_ui = (ROOT / "ui" / "lib" / "api.ts").read_text(encoding="utf-8")
     page = (ROOT / "desktop" / "ui" / "api.js").read_text(encoding="utf-8")
     shell = (ROOT / "desktop" / "src-tauri" / "src" / "windows.rs").read_text(encoding="utf-8")
-    key = re.search(r'TOKEN_KEY = "([^"]+)"', script)
+    key = re.search(r'TOKEN_KEY = "([^"]+)"', web_ui)
 
     assert key is not None
-    assert f'TOKEN_KEY = "{key.group(1)}"' in web_ui
     assert f'TOKEN_KEY = "{key.group(1)}"' in page
     assert f"localStorage.setItem('{key.group(1)}'" in shell
 
@@ -176,14 +174,12 @@ def test_the_shell_signs_in_with_the_key_the_web_ui_reads() -> None:
 def test_pages_wait_for_the_answer_of_a_confirmation() -> None:
     # In the desktop app confirm() returns a promise, so an answer nobody waits
     # for always counts as yes.
-    sources = [ROOT / "app" / "webui" / "app.js", *(ROOT / "desktop" / "ui").glob("*.js")]
+    sources = list((ROOT / "desktop" / "ui").glob("*.js"))
     sources += (ROOT / "ui" / "components").glob("*.tsx")
     code = "\n".join(source.read_text(encoding="utf-8") for source in sources)
     calls = re.findall(r"(?:await )?(?<![\w.])confirm\((?!\))", code)
 
     assert set(calls) == {"await confirm("}
-    # htmx asks by itself for hx-confirm, and does not wait either.
-    assert '"htmx:confirm"' in (ROOT / "app" / "webui" / "app.js").read_text(encoding="utf-8")
 
 
 def test_links_are_opened_by_the_shell_and_not_by_the_page() -> None:

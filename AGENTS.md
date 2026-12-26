@@ -47,10 +47,9 @@ Rules:
 | `app/routes/` | HTTP and `/v1/stream` WebSocket |
 | `app/models/` | Engine adapters (sherpa-onnx, faster-whisper, Moonshine, whisper.cpp, MLX, WhisperKit, VocaMac, Handy) |
 | `app/catalog.py` / `app/model_pins.json` | Downloadable models and SHA-256 pins |
-| `app/model_vendors.py` | Which organisation published each model family, for the badge on its card. Hand-mapped: the download URL names the converter, not the lab. Tests hold it to the catalog |
-| `app/fragments/` | HTMX HTML partials |
+| `app/model_vendors.py` | Which organisation published each model family, named on its card. Hand-mapped: the download URL names the converter, not the lab. Tests hold it to the catalog |
 | `ui/` | Authenticated admin UI: Next.js, exported to `app/webui/dist/` (git-ignored) by `just ui` |
-| `app/webui/` | Static assets, and the classic HTMX admin UI (`/classic`, and `/` when `dist/` is absent) |
+| `app/webui/` | Files served at `/assets`: icons, the theme script, Swagger UI, and the built admin UI in `dist/`. Without `dist/`, `/` answers `503` with build instructions |
 | `tests/` | pytest (`asyncio_mode = auto`) |
 | `docs/` | Operator docs; `models.md` is generated |
 | `web/` | Public landing page, not the admin UI |
@@ -64,7 +63,7 @@ Rules:
 The justfile exports `UV_NO_SYNC=1`, so `uv run` in recipes does not auto-sync.
 Run `just install` after clone or lockfile changes. FFmpeg is required (unit
 audio tests shell out to it). `just doctor` reports missing `uv` / `ffmpeg` /
-`docker`, and notes an absent `llama-server` (the transcript-cleanup runtime,
+`node` / `docker`, and notes an absent `llama-server` (the transcript-cleanup runtime,
 which the container builds for itself).
 
 | Recipe | What it runs |
@@ -149,8 +148,8 @@ CPU service and the `cuda` / `vulkan` profile services share the same port and
 - **`ui/`** — authenticated Next.js admin at `/`, a static export using only the
   `/v1/` JSON API. The CSP allows no inline scripts, so `ui/scripts/publish.mjs`
   moves the ones Next.js emits into files. Do not loosen the CSP instead.
-- **`app/webui/`** — the classic HTMX admin at `/classic` (`/ui/…`, `/assets`). Token,
-  models, pairing QR, mic benchmark, redacted diagnostics, device tokens.
+- **`app/webui/`** — what the gateway serves at `/assets`: icons, the theme script,
+  Swagger UI, and the export of `ui/` in `dist/` (git-ignored).
 - **`web/`** — static landing at [vocagateway.vocahq.com](https://vocagateway.vocahq.com/).
   No bundler. GitHub Pages from `web/` on `main` (`.github/workflows/deploy-pages.yml`).
 

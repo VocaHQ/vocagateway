@@ -374,7 +374,6 @@ normalize_gateway_url = _GatewayUrls.normalize
 normalize_gateway_input = _GatewayUrls.normalize_input
 is_ambient_lan_address = _GatewayUrls.is_ambient_lan
 discover_gateway_base_urls = _GatewayDiscovery.discover
-primary_gateway_base_url = _GatewayDiscovery.primary
 default_pairing_url = _GatewayDiscovery.default_url
 qr_svg_for_payload = _QrCodes.svg
 qr_ascii_for_payload = _QrCodes.ascii

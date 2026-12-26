@@ -27,7 +27,7 @@ def run(*command: str | Path, env: dict[str, str] | None = None) -> None:
 def build_web_ui() -> None:
     """Put the Next.js interface in app/webui/dist, which the spec packages.
 
-    Without it the gateway falls back to its classic interface, silently.
+    Without it the gateway starts, but has no page to show.
     """
     # Windows has npm.cmd, which only a full path finds.
     npm = shutil.which("npm")

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Shared with the classic interface, so nobody has to sign in again.
+// The desktop shell stores the token under the same key, to sign in by itself.
 const TOKEN_KEY = "vocagateway.token";
 export const MINIMUM_TOKEN_LENGTH = 32;
 

@@ -68,7 +68,6 @@ REAL_BYTES = b"real-bytes"
 DOWNLOAD_DESTINATION_NAME = "out.bin"
 DOWNLOAD_STATE_MODEL_ID = "t"
 COUNT_KEY = "count"
-SAMPLE_LANGUAGE_CODE = "b"
 
 
 def _create_test_archive(source: Path, archive_root: str) -> None:
@@ -1381,100 +1380,6 @@ def test_generated_model_docs_match_the_catalog() -> None:
         f"{operation_result.stdout}{operation_result.stderr}\n"
         "Run: uv run scripts/generate_model_docs.py"
     )
-
-
-# ------------------------------------------------------- language display
-
-
-def _entry(**overrides: object) -> object:
-    from app.schemas import AdminModelEntry
-
-    base = dict(
-        id="x:y",
-        engine=SHERPA_ONNX_ENGINE,
-        label="Test",
-        size_bytes=1,
-        languages="Multilingual",
-        quality=FAST_QUALITY,
-        family="Test",
-        description="",
-        source=DOWNLOAD_STATE_MODEL_ID,
-        state="not_installed",
-        active=False,
-        recommended=False,
-    )
-    base.update(overrides)
-    return AdminModelEntry(**base)  # type: ignore[arg-type]
-
-
-def _detail_html(entry: object) -> str:
-    """Render one model's detail panel — where every language now lives.
-
-    The card used to carry a four-name preview plus "+N more" inside a hover
-    popover whose list scrolled in a 7.5rem box; the panel replaces it and
-    shows the whole set.
-    """
-    from app.fragments.models import model_detail_fragment
-
-    return model_detail_fragment(entry)  # type: ignore[arg-type]
-
-
-def _card_html(entry: object) -> str:
-    from app.fragments.models import models_list_fragment
-
-    return models_list_fragment([entry])  # type: ignore[list-item]
-
-
-def test_detail_names_every_language() -> None:
-    """No preview, no "+N more", no inner scrollbar: the full list is there."""
-    names = ["Bulgarian", "Croatian", "Czech", "Danish", "Dutch", ENGLISH_LANGUAGE]
-    html = _detail_html(_entry(language_names=names))
-    for shown in names:
-        assert f'class="model-language-chip">{shown}</span>' in html
-    assert "more" not in html.split('class="model-detail-languages"')[1]
-
-
-def test_detail_counts_the_languages() -> None:
-    html = _detail_html(_entry(language_names=[ENGLISH_LANGUAGE, "French", "German"]))
-    assert ">3</span>" in html
-    for name in (ENGLISH_LANGUAGE, "French", "German"):
-        assert name in html
-
-
-def test_cards_leave_the_language_list_to_the_detail_panel() -> None:
-    """Keeps every card the same height however many languages a model has."""
-    html = _card_html(_entry(language_names=["a", "b", "c", "d", "e", "f", "g"]))
-    assert "model-language-chip" not in html
-    assert "/detail" in html
-
-
-def test_single_language_models_still_list_that_one() -> None:
-    html = _detail_html(_entry(language_names=[ENGLISH_LANGUAGE]))
-    assert f'class="model-language-chip">{ENGLISH_LANGUAGE}</span>' in html
-
-
-def test_auto_language_note_reaches_the_detail_panel() -> None:
-    for names in (
-        [SHA256_PADDING_CHARACTER, SAMPLE_LANGUAGE_CODE],
-        [SHA256_PADDING_CHARACTER, SAMPLE_LANGUAGE_CODE, "c", "d", "e", "f", "g"],
-    ):
-        html = _detail_html(_entry(language_names=names, detects_language_automatically=True))
-        assert "picks the language itself" in html
-
-
-def test_language_names_are_escaped() -> None:
-    html = _detail_html(
-        _entry(language_names=["<script>", SAMPLE_LANGUAGE_CODE, "c", "d", "e", "f"])
-    )
-    assert "<script>" not in html
-    assert "&lt;script&gt;" in html
-
-
-def test_detail_shows_the_description_unclipped() -> None:
-    """The card clamps to three lines; the panel is why that is acceptable."""
-    blurb = "Sentence one. " * 40
-    html = _detail_html(_entry(description=blurb))
-    assert blurb.strip() in html
 
 
 def test_installed_path_agrees_with_the_full_scan(manager: model_manager.ModelManager) -> None:

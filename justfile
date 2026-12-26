@@ -195,6 +195,13 @@ doctor:
       echo "MISSING  ffmpeg — brew install ffmpeg (or apt install ffmpeg)"
       ok=1
     fi
+    # Builds the web interface; the gateway runs without it, but has no page.
+    if command -v node >/dev/null 2>&1; then
+      echo "ok       node $(node --version)"
+    else
+      echo "MISSING  node — just ui needs 22.18 or newer (brew install node, or nodejs.org)"
+      ok=1
+    fi
     if command -v docker >/dev/null 2>&1; then
       echo "ok       docker"
     else
