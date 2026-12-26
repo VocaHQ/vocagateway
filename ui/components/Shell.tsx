@@ -13,6 +13,7 @@ import { Overview } from "./Overview.tsx";
 import { Pair } from "./Pair.tsx";
 import { Settings } from "./Settings.tsx";
 import { Loading, ToastProvider } from "./ui.tsx";
+import { Voices } from "./Voices.tsx";
 
 export type Go = (page: string) => void;
 
@@ -20,6 +21,7 @@ const PAGES: Record<string, { label: string; icon: string; view: (go: Go, status
   overview: { label: "Overview", icon: "M3 10l9-7 9 7v10H3zM9 20v-7h6v7", view: (go, status) => <Overview go={go} status={status} /> },
   models: { label: "Models", icon: "M4 4h16v6H4zM4 14h16v6H4z", view: () => <Models /> },
   cleanup: { label: "Cleanup", icon: "M4 7h16M4 12h10M4 17h7M17 14l1.5 3L22 18.5l-3.5 1.5L17 23l-1.5-3L12 18.5l3.5-1.5z", view: () => <Cleanup /> },
+  voices: { label: "Voices", icon: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11", view: (go) => <Voices go={go} /> },
   pair: { label: "Pair & test", icon: "M8 2h8v20H8zM11 18h2", view: () => <Pair /> },
   api: { label: "API", icon: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16", view: (go) => <Api go={go} /> },
   settings: { label: "Settings", icon: "M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6", view: () => <Settings /> },

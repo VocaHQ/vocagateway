@@ -104,6 +104,21 @@ export type Model = Transfer & {
   runtime_requirement: string | null;
   runtime_hint: string | null;
 };
+export type Voice = { id: string; name: string };
+export type VoiceList = { model: string; voices: Voice[]; default_voice: string; languages: string[]; formats: string[] };
+export type VoiceModel = Transfer & {
+  id: string;
+  label: string;
+  description: string;
+  size_bytes: number;
+  languages: string[];
+  voices: Voice[];
+  license_name: string;
+  license_url: string;
+  license_notice: string;
+  source_url: string;
+  runtime_available: boolean;
+};
 export type CleanupModel = Transfer & {
   id: string;
   label: string;

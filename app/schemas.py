@@ -430,8 +430,14 @@ class SpeechVoice(BaseModel):
 class SpeechVoicesResponse(BaseModel):
     model: str
     voices: list[SpeechVoice]
+    # Spoken when a request names no voice, or one of OpenAI's.
+    default_voice: str
     languages: list[str]
     formats: list[str]
+
+
+class DefaultVoiceRequest(BaseModel):
+    voice: str
 
 
 class SpeechModelEntry(BaseModel):
@@ -447,6 +453,7 @@ class SpeechModelEntry(BaseModel):
     source_url: str
     runtime_available: bool
     state: str
+    progress: float | None = None
     downloaded_bytes: int | None = None
     total_bytes: int | None = None
     error: str | None = None

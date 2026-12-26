@@ -1,6 +1,7 @@
 # Text to speech: design
 
-**Status: agreed, not built yet.** It covers hosting text-to-speech
+**Status: steps 1 to 4 are built; see [api.md](api.md#text-to-speech) for how to use
+it.** This is the design they came from. It covers hosting text-to-speech
 models on the gateway and using them with an API key ([#33](https://github.com/VocaHQ/vocagateway/issues/33)
 asked for one such model).
 

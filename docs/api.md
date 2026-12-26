@@ -133,19 +133,19 @@ cannot be combined with these formats.
 
 ## Text to speech
 
-First install a voice model. Supertonic 3 is a 129 MB download with 10 voices and
-31 languages. Its [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)
-allows commercial use but forbids some uses, so read it first. There is no page
-for this in the WebUI yet; use the gateway token:
+First download a voice model on the WebUI's **Voices** page, where you can also
+listen to the voices and choose the default one. Supertonic 3 is 129 MB, with 10
+voices and 31 languages. Its [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)
+allows commercial use but forbids some uses, so read it first. Without the WebUI,
+use the gateway token:
 
 ```sh
 curl -X POST http://127.0.0.1:8765/v1/admin/speech/models/speech:supertonic-3/download \
   -H "Authorization: Bearer $VOCAGATEWAY_TOKEN"
 ```
 
-`GET /v1/admin/speech/models` shows the progress, and the model is ready when its
-`state` is `installed`. `DELETE /v1/admin/speech/models/speech:supertonic-3`
-removes it. Then, with a key that has the `speak` permission:
+`GET /v1/admin/speech/models` shows the progress. Then, with a key that has the
+`speak` permission:
 
 ```sh
 curl http://127.0.0.1:8765/v1/audio/speech \
@@ -155,12 +155,49 @@ curl http://127.0.0.1:8765/v1/audio/speech \
   -o speech.mp3
 ```
 
+Python, with OpenAI's library:
+
+```python
+# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8765/v1",
+    api_key=os.environ["VOCAGATEWAY_API_KEY"],
+)
+with client.audio.speech.with_streaming_response.create(
+    model="tts-1",  # required by the library, ignored by the gateway
+    voice="F1",
+    input="Your meeting starts at 3.",
+) as response:
+    response.stream_to_file("speech.mp3")
+```
+
+JavaScript:
+
+```js
+// Node.js 20 or later. Save as speak.mjs
+import { writeFile } from "node:fs/promises";
+
+const response = await fetch("http://127.0.0.1:8765/v1/audio/speech", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.VOCAGATEWAY_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ input: "Your meeting starts at 3.", voice: "F1" }),
+});
+if (!response.ok) throw new Error((await response.json()).error.message);
+await writeFile("speech.mp3", response.body);
+```
+
 `POST /v1/audio/speech` takes JSON:
 
 | Field | Meaning |
 | --- | --- |
 | `input` | Required. Up to 4,096 characters |
-| `voice` | `F1` to `F5` or `M1` to `M5`. Omitted, or an OpenAI name such as `alloy`: `F1` |
+| `voice` | `F1` to `F5` or `M1` to `M5`. Omitted, or an OpenAI name such as `alloy`: the default voice |
 | `language` | A code such as `en` or `hi`. Omitted or `auto`: the model works from the text |
 | `response_format` | `mp3` (default), `opus`, `aac`, `flac`, `wav`, or `pcm` (24 kHz, 16-bit, mono, no header) |
 | `speed` | 0.25 to 4. Default 1. Above 2 it is hard to understand |

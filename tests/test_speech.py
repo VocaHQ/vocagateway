@@ -17,6 +17,8 @@ from fastapi import FastAPI
 from app.config import Settings
 from app.errors import APIProblem, SpeechProcessError
 from app.main import create_app
+from app.model_manager import DownloadCancelled, _DownloadHandle
+from app.runtime_config import RuntimeConfig
 from app.speech import manager as speech_manager
 from app.speech.catalog import MARKER_FILE, SUPERTONIC, SpeechModel, Voice
 from app.speech.encoding import FORMATS, encode
@@ -174,6 +176,49 @@ async def test_a_request_that_cannot_work_is_refused(
     assert response.status_code == httpx.codes.UNPROCESSABLE_ENTITY
     assert response.json()["error"]["code"] == code
     assert not voice_engine.calls
+
+
+async def test_the_chosen_voice_is_used_and_kept(
+    speech_client: httpx.AsyncClient,
+    manager: SpeechManager,
+    voice_engine: FakeSpeechEngine,
+    settings: Settings,
+) -> None:
+    chosen = await speech_client.put("/v1/admin/speech/voice", json={"voice": "m3"})
+    assert chosen.json()["default_voice"] == "M3"
+    await speech_client.post(SPEECH_PATH, json={"input": "Hello", "voice": "alloy"})
+    assert voice_engine.calls == [("Hello", "M3", None)]
+    assert RuntimeConfig.load(settings.config_path).speech_voice == "M3"
+    refused = await speech_client.put("/v1/admin/speech/voice", json={"voice": "alloy"})
+    assert refused.json()["error"]["code"] == "invalid_voice"
+    # A voice the model does not have, from an older configuration.
+    manager.runtime_config.speech_voice = "gone"
+    assert (await speech_client.get(VOICES_PATH)).json()["default_voice"] == "F1"
+
+
+async def test_a_download_can_be_followed_and_cancelled(
+    speech_client: httpx.AsyncClient, speech_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models = speech_app.state.ctx.speech.models
+    cancel = f"{MODELS_PATH}/{SUPERTONIC.id}/cancel"
+
+    async def wait_for_cancel(_model: object, handle: _DownloadHandle) -> None:
+        handle.state.downloaded_bytes = 25
+        handle.state.total_bytes = 100
+        await asyncio.to_thread(handle.cancel.wait, WAIT_SECONDS)
+        raise DownloadCancelled
+
+    monkeypatch.setattr(models, "_run_catalog_download", wait_for_cancel)
+    await speech_client.post(f"{MODELS_PATH}/{SUPERTONIC.id}/download")
+    entry = (await speech_client.get(MODELS_PATH)).json()[0]
+    assert (entry["state"], entry["progress"]) == ("downloading", 0.25)
+    assert (await speech_client.post(cancel)).status_code == httpx.codes.OK
+    await models._downloads[SUPERTONIC.id].task
+
+
+async def test_only_a_running_download_can_be_cancelled(speech_client: httpx.AsyncClient) -> None:
+    refused = await speech_client.post(f"{MODELS_PATH}/{SUPERTONIC.id}/cancel")
+    assert refused.json()["error"]["code"] == "download_not_active"
 
 
 async def test_without_a_voice_model_the_gateway_says_so(speech_client: httpx.AsyncClient) -> None:

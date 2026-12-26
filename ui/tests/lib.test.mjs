@@ -7,7 +7,8 @@ import { diffWords } from "../lib/diff.ts";
 import { bytes, clock, duration, engineLabel, span, times } from "../lib/format.ts";
 import { NO_FILTERS, selectModels } from "../lib/models.ts";
 import { byModel, niceCeiling, percentile, speed, stages, successRate, summarise } from "../lib/stats.ts";
-import { example, isLocal, LANGUAGES } from "../lib/examples.ts";
+import { example, isLocal, LANGUAGES, speechExample } from "../lib/examples.ts";
+import { samples } from "../lib/player.ts";
 import { isLinuxWebKit, wav } from "../lib/recorder.ts";
 
 const model = (id, extra = {}) => ({
@@ -137,9 +138,19 @@ test("an axis ends on a round number", () => {
 
 test("every API example is in the documentation", async () => {
   const docs = await readFile(new URL("../../docs/api.md", import.meta.url), "utf8");
-  for (const language of LANGUAGES) assert.ok(docs.includes(example(language, "http://127.0.0.1:8765")), language);
+  for (const write of [example, speechExample])
+    for (const language of LANGUAGES)
+      assert.ok(docs.includes(write(language, "http://127.0.0.1:8765")), `${write.name} ${language}`);
 });
 
 test("an address that only works on this machine is recognised", () => {
   assert.deepEqual(["localhost", "127.0.0.1", "[::1]", "192.168.1.20", "gateway.example.com"].map(isLocal), [true, true, true, false, false]);
+});
+
+test("a sample split between two chunks is put back together", () => {
+  const bytes = new Uint8Array(new Int16Array([16384, -32768, 8192]).buffer);
+  const first = samples(bytes.slice(0, 3), new Uint8Array());
+  const second = samples(bytes.slice(3), first.odd);
+  assert.deepEqual([...first.levels, ...second.levels], [0.5, -1, 0.25]);
+  assert.equal(second.odd.length, 0);
 });
