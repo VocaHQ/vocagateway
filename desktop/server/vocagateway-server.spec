@@ -60,6 +60,23 @@ analysis = Analysis(
     excludes=["tkinter", "pytest", "IPython", "matplotlib", "sherpa_onnx_bin", "imageio_ffmpeg"],
 )
 
+
+
+def beside_its_gpu_code(entries):
+    """Keep MLX's libraries and `mlx.metallib` together at the top.
+
+    PyInstaller leaves them in mlx/lib and links to the libraries from the top.
+    Tauri turns links into copies when it packs the app, and the copied library
+    then looks beside itself for GPU code that is not there, and aborts.
+    """
+    for name, source, kind in entries:
+        if kind == "SYMLINK" and Path(source).parent == Path("mlx/lib"):
+            continue
+        if Path(name).parent == Path("mlx/lib"):
+            name = Path(name).name
+        yield name, source, kind
+
+
 exe = EXE(
     PYZ(analysis.pure),
     analysis.scripts,
@@ -73,4 +90,9 @@ exe = EXE(
     codesign_identity=os.environ.get("APPLE_SIGNING_IDENTITY") or None,
     entitlements_file=str(ROOT / "desktop" / "src-tauri" / "Entitlements.plist"),
 )
-COLLECT(exe, analysis.binaries, analysis.datas, name="vocagateway-server")
+COLLECT(
+    exe,
+    list(beside_its_gpu_code(analysis.binaries)),
+    list(beside_its_gpu_code(analysis.datas)),
+    name="vocagateway-server",
+)
