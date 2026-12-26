@@ -1,5 +1,5 @@
 import { onShellEvent, shell } from "./api.js";
-import { action, h, keyed, notify } from "./dom.js";
+import { action, h, keyed, languageName, notify } from "./dom.js";
 import { activeModel, library, onLibraryChange, ready } from "./library.js";
 import { modelRow } from "./models.js";
 import { record } from "./recorder.js";
@@ -44,14 +44,7 @@ function jobCard(job) {
 }
 
 function languageChoices(health) {
-  const names = new Intl.DisplayNames([navigator.language, "en"], { type: "language" });
-  const choices = health.languages.map((code) => {
-    try {
-      return [code, names.of(code) ?? code];
-    } catch {
-      return [code, code];
-    }
-  });
+  const choices = health.languages.map((code) => [code, languageName(code)]);
   choices.sort((a, b) => a[1].localeCompare(b[1]));
   if (!health.requires_explicit_language) choices.unshift(["auto", "Detect automatically"]);
   return choices;

@@ -42,6 +42,9 @@ without it, the answer counts as yes.
   to `/v1/audio/transcriptions`. So a file can be any length while the gateway's
   own limits stay as they are. Transcripts are kept until you quit, and written
   to disk only when you save them.
+- **Voices** turns text into speech with a voice model you download there: listen
+  to it, save it as MP3, or make a voice the default for the API. It speaks up to
+  4096 characters at a time, and keeps neither the text nor the audio.
 - **Models** downloads, switches and deletes speech models. The first one you
   download is put to use by itself.
 - **Phones** shows the pairing code. Network access is **off** at first, so the

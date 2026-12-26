@@ -35,7 +35,7 @@ const ASK: &str = "dialog:allow-message";
 /// All the admin window may ask of the shell.
 const ADMIN_PERMISSIONS: [&str; 1] = [ASK];
 /// What the main page may ask of the shell.
-const MAIN_PERMISSIONS: [&str; 21] = [
+const MAIN_PERMISSIONS: [&str; 22] = [
     ASK,
     "allow-app-state",
     "allow-server-status",
@@ -50,6 +50,7 @@ const MAIN_PERMISSIONS: [&str; 21] = [
     "allow-choose-files",
     "allow-add-recording",
     "allow-save-transcript",
+    "allow-save-speech",
     "allow-open-admin",
     "allow-open-logs",
     "allow-open-downloads",
