@@ -1,8 +1,9 @@
 # Using the gateway from your own software
 
-Send a recording, get the text back. The endpoint follows OpenAI's transcription
-API, so most tools that accept a custom OpenAI base URL work with it. The audio
-goes to the machine running the gateway and nowhere else.
+Send a recording and get the text back, or [send text and get speech
+back](#text-to-speech). The endpoints follow OpenAI's audio API, so most tools
+that accept a custom OpenAI base URL work with them. Everything goes to the
+machine running the gateway and nowhere else.
 
 ## 1. Create an API key
 
@@ -130,6 +131,45 @@ Without times, `srt` and `vtt` answer `422 timestamps_unavailable`, and
 `verbose_json` has an empty `segments`. Cleanup rewrites the transcript, so it
 cannot be combined with these formats.
 
+## Text to speech
+
+First install a voice model. Supertonic 3 is a 129 MB download with 10 voices and
+31 languages. Its [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)
+allows commercial use but forbids some uses, so read it first. There is no page
+for this in the WebUI yet; use the gateway token:
+
+```sh
+curl -X POST http://127.0.0.1:8765/v1/admin/speech/models/speech:supertonic-3/download \
+  -H "Authorization: Bearer $VOCAGATEWAY_TOKEN"
+```
+
+`GET /v1/admin/speech/models` shows the progress, and the model is ready when its
+`state` is `installed`. `DELETE /v1/admin/speech/models/speech:supertonic-3`
+removes it. Then, with a key that has the `speak` permission:
+
+```sh
+curl http://127.0.0.1:8765/v1/audio/speech \
+  -H "Authorization: Bearer $VOCAGATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input": "Your meeting starts at 3.", "voice": "F1", "language": "en"}' \
+  -o speech.mp3
+```
+
+`POST /v1/audio/speech` takes JSON:
+
+| Field | Meaning |
+| --- | --- |
+| `input` | Required. Up to 4,096 characters |
+| `voice` | `F1` to `F5` or `M1` to `M5`. Omitted, or an OpenAI name such as `alloy`: `F1` |
+| `language` | A code such as `en` or `hi`. Omitted or `auto`: the model works from the text |
+| `response_format` | `mp3` (default), `opus`, `aac`, `flac`, `wav`, or `pcm` (24 kHz, 16-bit, mono, no header) |
+| `speed` | 0.25 to 4. Default 1. Above 2 it is hard to understand |
+| `model` | Accepted and ignored |
+
+The answer is the whole audio file. `GET /v1/audio/voices` lists the voices,
+languages and formats. One request is spoken at a time and the rest wait. Text and
+audio are not stored or logged.
+
 ## Errors
 
 ```json
@@ -145,8 +185,10 @@ cannot be combined with these formats.
 | 413 | `audio_too_large` | Send a smaller file, or compress it |
 | 415 | `unsupported_audio_type` | Convert it to a supported type |
 | 422 | `audio_empty`, `silent_audio`, `invalid_audio`, `invalid_language`, `language_unsupported`, `timestamps_unavailable` | Retrying will not help |
-| 502 | `transcription_failed` | The engine failed; try again |
+| 422 | `text_empty`, `text_too_long`, `invalid_voice`, `language_unsupported`, `unsupported_response_format`, `streaming_not_supported` | Speech: change the request |
+| 502 | `transcription_failed`, `speech_failed` | The engine failed; try again |
 | 503 | `engine_unavailable`, `engine_overloaded` | No model is ready, or the queue is full. Wait and retry |
+| 503 | `speech_unavailable` | No voice model is installed |
 
 Extra requests wait their turn, so allow a generous client timeout. The first
 request after a restart may also wait for the model to load.
@@ -154,8 +196,8 @@ request after a restart may also wait for the model to load.
 ## Other endpoints
 
 - `GET /health/ready` needs no key. `200` means a model can transcribe.
-- `GET /v1/capabilities` reports the version, cleanup support and whether the
-  selected model can stream.
+- `GET /v1/capabilities` reports the version, cleanup and speech support, and whether
+  the selected model can stream.
 
 ### Live transcription
 

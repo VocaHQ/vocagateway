@@ -65,7 +65,7 @@ FILE_AUDIO_TYPES: MappingProxyType[str, str] = MappingProxyType(
 )
 
 
-async def _reap(process: asyncio.subprocess.Process) -> None:
+async def reap(process: asyncio.subprocess.Process) -> None:
     """Kill FFmpeg and collect it, but never let collecting it hold the caller.
 
     asyncio reports a child's exit only once its pipes close. A wrapper script
@@ -149,7 +149,7 @@ class FFmpegNormalizer:
         except BaseException:
             # A queue deadline or a cancelled request stops waiting here, but
             # FFmpeg would keep running unless it is killed with its caller.
-            await _reap(process)
+            await reap(process)
             destination.unlink(missing_ok=True)
             raise
         if process.returncode != 0:
