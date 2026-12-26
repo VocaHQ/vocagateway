@@ -28,6 +28,8 @@ engines = [
   # 2.0.4 is the first release that loads Haas and GigaAM v4.
   "sherpa-onnx>=2.0.4,<3",
   "sherpa-onnx-bin>=2.0.4,<3",
+  # Runs the Phonon voices.
+  "ptts>=0.10.2,<0.11",
 ]
 apple = [
   "mlx-audio[stt]>=0.4.6,<0.5; sys_platform == 'darwin' and platform_machine == 'arm64'",
@@ -97,7 +99,7 @@ plugins = ["pydantic.mypy"]
 packages = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["mlx_audio.*", "sherpa_onnx"]
+module = ["mlx_audio.*", "ptts", "sherpa_onnx"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

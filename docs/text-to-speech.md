@@ -1,7 +1,7 @@
 # Text to speech: design
 
-**Status: steps 1 to 4 are built; see [api.md](api.md#text-to-speech) for how to use
-it.** This is the design they came from. It covers hosting text-to-speech
+**Status: steps 1 to 4 are built, and Phonon 31M was added as a second model. See
+[api.md](api.md#text-to-speech) for how to use them.** This is the design they came from. It covers hosting text-to-speech
 models on the gateway and using them with an API key ([#33](https://github.com/VocaHQ/vocagateway/issues/33)
 asked for one such model).
 
@@ -55,7 +55,7 @@ restricts some uses. The model card must say so before download.
 | `language` | Our addition. Defaults to the one set on the Voices page |
 | `response_format` | `mp3` (default), `opus`, `aac`, `flac`, `wav` or `pcm` (24 kHz, 16-bit, mono) |
 | `speed` | 0.25 to 4. Default 1 |
-| `model` | Accepted and ignored, as for transcription |
+| `model` | A voice model's id. Other names are ignored, as for transcription |
 
 `GET /v1/audio/voices` lists voices and languages. `GET /v1/capabilities` gains a
 `speech` block, so clients can tell whether it is available. Errors keep the

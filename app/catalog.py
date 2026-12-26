@@ -252,6 +252,9 @@ class CatalogModel:
     archive_url: str | None = None
     archive_root: str | None = None
     required_files: tuple[str, ...] = ()
+    # Where each file comes from, for a model spread over several repositories.
+    # Every one needs a digest in `file_digests`.
+    file_urls: tuple[tuple[str, str], ...] = ()
     revision: str | None = None
     sha256: str | None = None
     file_digests: tuple[tuple[str, str], ...] = ()

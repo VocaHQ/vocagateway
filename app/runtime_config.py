@@ -80,7 +80,9 @@ class RuntimeConfig:
     # "do not guess", which is the default: `auto` then falls back unless the
     # writing system names a language on its own.
     cleanup_auto_language: str = ""
-    # The voice for requests that name none. None means the model's first one.
+    # For requests that name neither. None means the first installed voice model,
+    # and that model's first voice.
+    speech_model: str | None = None
     speech_voice: str | None = None
     pairing_url: str | None = None
     pairing_urls: list[str] = field(default_factory=list)
@@ -94,6 +96,7 @@ class RuntimeConfig:
         fields.update(_parse_hardware_fields(payload))
         fields.update(_parse_memory_fields(payload))
         fields.update(_parse_cleanup_fields(payload))
+        fields["speech_model"] = _optional_str(payload.get("speech_model"))
         fields["speech_voice"] = _optional_str(payload.get("speech_voice"))
         return cls(**fields)
 
@@ -120,6 +123,7 @@ class RuntimeConfig:
             "cleanup_idle_unload_enabled": self.cleanup_idle_unload_enabled,
             "cleanup_idle_unload_minutes": self.cleanup_idle_unload_minutes,
             "cleanup_auto_language": self.cleanup_auto_language,
+            "speech_model": self.speech_model,
             "speech_voice": self.speech_voice,
             "pairing_url": self.pairing_url,
             "pairing_urls": self.pairing_urls,

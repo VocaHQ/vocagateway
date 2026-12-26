@@ -9,7 +9,7 @@ from starlette import status
 
 from app import errors, model_manager
 from app.context import require_token
-from app.routes.speech import SpeechDependency, known_voice, list_voices
+from app.routes.speech import SpeechDependency, list_voices
 from app.schemas import (
     DefaultVoiceRequest,
     SpeechModelEntry,
@@ -17,8 +17,9 @@ from app.schemas import (
     SpeechVoicesResponse,
 )
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, speech_model
-from app.speech.engine import runtime_available
+from app.speech.choice import unknown_voice
 from app.speech.manager import SpeechManager
+from app.speech.runtimes import runtime_problem
 
 router = APIRouter(dependencies=[Depends(require_token)])
 # The archive and the files unpacked from it exist side by side for a moment.
@@ -64,7 +65,11 @@ async def cancel_speech_download(model_id: str, manager: SpeechDependency) -> Sp
 async def choose_default_voice(
     body: DefaultVoiceRequest, manager: SpeechDependency
 ) -> SpeechVoicesResponse:
-    manager.choose_voice(known_voice(manager.require_model(), body.voice))
+    model = manager.require_model(body.model)
+    voice = model.voice(body.voice)
+    if voice is None:
+        raise unknown_voice([model])
+    manager.choose_voice(model, voice)
     return await list_voices(manager)
 
 
@@ -106,6 +111,7 @@ def _entry(manager: SpeechManager, model: SpeechModel) -> SpeechModelEntry:
             progress = transfer.downloaded_bytes / transfer.total_bytes
     elif manager.models.installed_path(model.id) is not None:
         state = "installed"
+    problem = runtime_problem(model)
     return SpeechModelEntry(
         id=model.id,
         label=model.label,
@@ -117,7 +123,9 @@ def _entry(manager: SpeechManager, model: SpeechModel) -> SpeechModelEntry:
         license_url=model.license_url,
         license_notice=model.license_notice,
         source_url=model.source_url,
-        runtime_available=runtime_available(),
+        runtime_available=problem is None,
+        runtime_problem=problem,
+        default=model == manager.model(),
         state=state,
         progress=progress,
         downloaded_bytes=transfer.downloaded_bytes if transfer else None,

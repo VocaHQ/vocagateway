@@ -1,4 +1,4 @@
-"""Runs one text-to-speech model through sherpa-onnx."""
+"""Runs one text-to-speech model."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import threading
 from array import array
 from collections.abc import Iterable
 from dataclasses import dataclass
-from importlib import util as importlib_util
 from itertools import takewhile
 from pathlib import Path
 from typing import Any, Protocol
@@ -59,10 +58,6 @@ class SpeechEngine(Protocol):
     def speak(
         self, text: str, voice: Voice, language: str | None, cancelled: threading.Event
     ) -> Speech: ...
-
-
-def runtime_available() -> bool:
-    return importlib_util.find_spec("sherpa_onnx") is not None
 
 
 class SherpaSpeechEngine:

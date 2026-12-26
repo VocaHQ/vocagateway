@@ -118,6 +118,8 @@ export type VoiceModel = Transfer & {
   license_notice: string;
   source_url: string;
   runtime_available: boolean;
+  runtime_problem: string | null;
+  default: boolean;
 };
 export type CleanupModel = Transfer & {
   id: string;

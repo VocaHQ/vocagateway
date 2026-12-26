@@ -122,7 +122,11 @@ async def _feed(
 
 def _arguments(sample_rate: int, output: AudioFormat, speed: float) -> list[str]:
     return [
-        *str.split("-nostdin -hide_banner -loglevel error -f s16le -ac 1 -ar"),
+        *str.split("-nostdin -hide_banner -loglevel error"),
+        # The format is known. Before version 8, FFmpeg would otherwise read several
+        # seconds of audio to work it out before passing any of it on.
+        *str.split("-probesize 32 -analyzeduration 0"),
+        *str.split("-f s16le -ac 1 -ar"),
         str(sample_rate),
         *("-i", "pipe:0", "-af", _tempo(speed), "-c:a", output.codec),
         *output.options,

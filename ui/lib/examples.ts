@@ -58,7 +58,7 @@ client = OpenAI(
     api_key=os.environ["VOCAGATEWAY_API_KEY"],
 )
 with client.audio.speech.with_streaming_response.create(
-    model="tts-1",  # required by the library, ignored by the gateway
+    model="tts-1",  # required by the library; the gateway chooses
     voice="F1",
     input="Your meeting starts at 3.",
 ) as response:
