@@ -61,18 +61,20 @@ analysis = Analysis(
 )
 
 
+def one_copy_each(entries):
+    """Put a library PyInstaller links to from the top there, and drop the link.
 
-def beside_its_gpu_code(entries):
-    """Keep MLX's libraries and `mlx.metallib` together at the top.
-
-    PyInstaller leaves them in mlx/lib and links to the libraries from the top.
-    Tauri turns links into copies when it packs the app, and the copied library
-    then looks beside itself for GPU code that is not there, and aborts.
+    Tauri turns links into copies when it packs the app, so each library shipped
+    twice. MLX's `mlx.metallib` moves along with it, because the library looks for
+    its GPU code beside itself and aborts without it.
     """
+    links = {source: name for name, source, kind in entries if kind == "SYMLINK"}
     for name, source, kind in entries:
-        if kind == "SYMLINK" and Path(source).parent == Path("mlx/lib"):
+        if kind == "SYMLINK" and Path(name).name == Path(source).name:
             continue
-        if Path(name).parent == Path("mlx/lib"):
+        if Path(links.get(name, "")).name == Path(name).name:
+            name = links[name]
+        elif Path(name).parent == Path("mlx/lib"):
             name = Path(name).name
         yield name, source, kind
 
@@ -92,7 +94,6 @@ exe = EXE(
 )
 COLLECT(
     exe,
-    list(beside_its_gpu_code(analysis.binaries)),
-    list(beside_its_gpu_code(analysis.datas)),
+    list(one_copy_each([*analysis.binaries, *analysis.datas])),
     name="vocagateway-server",
 )
