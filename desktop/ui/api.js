@@ -6,19 +6,30 @@ export const shell = (command, args, options) => window.__TAURI__.core.invoke(co
 export const onShellEvent = (name, handler) =>
   window.__TAURI__.event.listen(name, (event) => handler(event.payload));
 
-/** Asks the gateway, which also served this page. */
-export async function gateway(method, path) {
+/** Asks the gateway, which also served this page. Throws what it says is wrong. */
+export async function request(method, path, { body, signal } = {}) {
   let response;
   try {
     response = await fetch(path, {
       method,
-      headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` },
+      signal,
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}`,
+        ...(body && { "Content-Type": "application/json" }),
+      },
+      body: body && JSON.stringify(body),
     });
   } catch {
     throw new Error("The gateway did not answer.");
   }
-  const isJson = response.headers.get("Content-Type")?.includes("json");
-  const body = isJson ? await response.json() : await response.text();
-  if (!response.ok) throw new Error(body.error?.message ?? `The gateway answered ${response.status}.`);
-  return body;
+  if (response.ok) return response;
+  const problem = isJson(response) ? await response.json() : {};
+  throw new Error(problem.error?.message ?? `The gateway answered ${response.status}.`);
+}
+
+const isJson = (response) => response.headers.get("Content-Type")?.includes("json");
+
+export async function gateway(method, path, body) {
+  const response = await request(method, path, { body });
+  return isJson(response) ? response.json() : response.text();
 }

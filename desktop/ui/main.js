@@ -4,9 +4,11 @@ import { models } from "./models.js";
 import { phones } from "./phones.js";
 import { settings } from "./settings.js";
 import { transcribe } from "./transcribe.js";
+import { voices } from "./voices.js";
 
 const VIEWS = {
   transcribe: ["Transcribe", transcribe],
+  voices: ["Voices", voices],
   models: ["Models", models],
   phones: ["Phones", phones],
   settings: ["Settings", settings],

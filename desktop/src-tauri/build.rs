@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "choose_files",
     "add_recording",
     "save_transcript",
+    "save_speech",
     "open_admin",
     "open_logs",
     "open_downloads",

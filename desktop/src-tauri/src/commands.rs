@@ -33,6 +33,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         choose_files,
         add_recording,
         save_transcript,
+        save_speech,
         open_admin,
         open_logs,
         open_downloads,
@@ -148,17 +149,32 @@ fn save_transcript(app: AppHandle, id: u64) {
     let Some((name, text)) = transcribe::text(&app, id) else {
         return;
     };
+    let name = transcribe::transcript_name(&name);
+    save(&app, "Save transcript", &name, ("Text", "txt"), (text + "\n").into());
+}
+
+#[tauri::command(async)]
+fn save_speech(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+    let InvokeBody::Raw(speech) = request.body() else {
+        return Err("The speech did not arrive.".into());
+    };
+    save(&app, "Save speech", "Speech.mp3", ("MP3 audio", "mp3"), speech.clone());
+    Ok(())
+}
+
+/// Asks where to put a file, and writes it there. `kind` is its name and extension.
+fn save(app: &AppHandle, title: &str, name: &str, kind: (&str, &str), content: Vec<u8>) {
     let dialog = app.dialog().clone();
     app.dialog()
         .file()
-        .set_title("Save transcript")
-        .set_file_name(transcribe::transcript_name(&name))
-        .add_filter("Text", &["txt"])
+        .set_title(title)
+        .set_file_name(name)
+        .add_filter(kind.0, &[kind.1])
         .save_file(move |chosen| {
             let Some(path) = chosen.and_then(|file| file.into_path().ok()) else {
                 return;
             };
-            if let Err(error) = std::fs::write(path, text + "\n") {
+            if let Err(error) = std::fs::write(path, content) {
                 dialog.message(error.to_string()).title("Not saved").show(|_| {});
             }
         });

@@ -37,6 +37,16 @@ export function keyed(parent, items, id, build) {
   while (parent.children.length > next.length) parent.lastElementChild.remove();
 }
 
+const languageNames = new Intl.DisplayNames([navigator.language, "en"], { type: "language" });
+
+export function languageName(code) {
+  try {
+    return languageNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function notify(message) {
   const notice = h("p", {}, message);
   document.getElementById("notices").replaceChildren(notice);
