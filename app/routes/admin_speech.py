@@ -9,8 +9,13 @@ from starlette import status
 
 from app import errors, model_manager
 from app.context import require_token
-from app.routes.speech import SpeechDependency
-from app.schemas import SpeechModelEntry, SpeechVoice
+from app.routes.speech import SpeechDependency, known_voice, list_voices
+from app.schemas import (
+    DefaultVoiceRequest,
+    SpeechModelEntry,
+    SpeechVoice,
+    SpeechVoicesResponse,
+)
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, speech_model
 from app.speech.engine import runtime_available
 from app.speech.manager import SpeechManager
@@ -41,6 +46,26 @@ async def download_speech_model(model_id: str, manager: SpeechDependency) -> Spe
     except model_manager.DownloadInProgressError as error:
         raise _in_progress(error) from error
     return _entry(manager, model)
+
+
+@router.post("/v1/admin/speech/models/{model_id}/cancel", response_model=SpeechModelEntry)
+async def cancel_speech_download(model_id: str, manager: SpeechDependency) -> SpeechModelEntry:
+    model = _known(model_id)
+    if not manager.models.cancel_download(model_id):
+        raise errors.APIProblem(
+            status.HTTP_409_CONFLICT,
+            "download_not_active",
+            "This model is not currently downloading.",
+        )
+    return _entry(manager, model)
+
+
+@router.put("/v1/admin/speech/voice", response_model=SpeechVoicesResponse)
+async def choose_default_voice(
+    body: DefaultVoiceRequest, manager: SpeechDependency
+) -> SpeechVoicesResponse:
+    manager.choose_voice(known_voice(manager.require_model(), body.voice))
+    return await list_voices(manager)
 
 
 @router.delete("/v1/admin/speech/models/{model_id}", response_model=SpeechModelEntry)
@@ -74,8 +99,11 @@ def _known(model_id: str) -> SpeechModel:
 def _entry(manager: SpeechManager, model: SpeechModel) -> SpeechModelEntry:
     transfer = manager.models.download_state(model.id)
     state = "not_installed"
+    progress = None
     if transfer is not None and transfer.status == "downloading":
         state = "downloading"
+        if transfer.total_bytes:
+            progress = transfer.downloaded_bytes / transfer.total_bytes
     elif manager.models.installed_path(model.id) is not None:
         state = "installed"
     return SpeechModelEntry(
@@ -91,6 +119,7 @@ def _entry(manager: SpeechManager, model: SpeechModel) -> SpeechModelEntry:
         source_url=model.source_url,
         runtime_available=runtime_available(),
         state=state,
+        progress=progress,
         downloaded_bytes=transfer.downloaded_bytes if transfer else None,
         total_bytes=transfer.total_bytes if transfer else None,
         error=transfer.error if transfer else None,

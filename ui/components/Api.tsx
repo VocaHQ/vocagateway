@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { api, useApi } from "../lib/api.ts";
-import { example, isLocal, LANGUAGES, type Language } from "../lib/examples.ts";
+import { example, isLocal, LANGUAGES, speechExample, type Language } from "../lib/examples.ts";
 import type { DeviceToken, Health } from "../lib/types.ts";
 import type { Go } from "./Shell.tsx";
 import { Card, Chip, copyText, Dialog, Field, PageHead, useAction } from "./ui.tsx";
@@ -87,25 +87,45 @@ function Keys() {
   );
 }
 
-function QuickStart({ go }: { go: Go }) {
+function Example({ title, text, children }: {
+  title: string;
+  text: (language: Language, origin: string) => string;
+  children: ReactNode;
+}) {
   const [language, setLanguage] = useState<Language>("curl");
   const { run } = useAction();
-  const text = example(language, location.origin);
+  const code = text(language, location.origin);
   return (
-    <Card title="Send a recording" aside={<button type="button" className="quiet" onClick={() => run(() => copyText(text), "Example copied.")}>Copy</button>}>
+    <Card title={title} aside={<button type="button" className="quiet" onClick={() => run(() => copyText(code), "Example copied.")}>Copy</button>}>
       <div className="chips">
         {LANGUAGES.map((name) => <Chip key={name} on={name === language} onClick={() => setLanguage(name)}>{name}</Chip>)}
       </div>
-      <pre className="code" tabIndex={0} aria-label={`${language} example`}><code>{text}</code></pre>
-      <p>The answer is <code>{'{"text": "…"}'}</code>.</p>
-      {isLocal(location.hostname) && (
-        <p>
-          This address works on this machine only. For another device, use one from{" "}
-          <button type="button" className="link" onClick={() => go("pair")}>Pair &amp; test</button>.
-        </p>
-      )}
-      <p>For an app with OpenAI-compatible speech settings, use base URL <code>{location.origin}/v1</code>, your key, and any model name.</p>
+      <pre className="code" tabIndex={0} aria-label={`${title}, ${language} example`}><code>{code}</code></pre>
+      {children}
     </Card>
+  );
+}
+
+function QuickStart({ go }: { go: Go }) {
+  return (
+    <>
+      <Example title="Send a recording" text={example}>
+        <p>The answer is <code>{'{"text": "…"}'}</code>.</p>
+        {isLocal(location.hostname) && (
+          <p>
+            This address works on this machine only. For another device, use one from{" "}
+            <button type="button" className="link" onClick={() => go("pair")}>Pair &amp; test</button>.
+          </p>
+        )}
+        <p>For an app with OpenAI-compatible speech settings, use base URL <code>{location.origin}/v1</code>, your key, and any model name.</p>
+      </Example>
+      <Example title="Turn text into speech" text={speechExample}>
+        <p>
+          The audio arrives while it is still being spoken. This needs a voice model from{" "}
+          <button type="button" className="link" onClick={() => go("voices")}>Voices</button> and a key that may speak.
+        </p>
+      </Example>
+    </>
   );
 }
 
@@ -120,6 +140,14 @@ function Reference() {
         <dt><code>cleanup</code></dt><dd><code>conservative</code> corrects the transcript with the cleanup model. <code>off</code> is the default.</dd>
         <dt><code>response_format</code></dt><dd><code>json</code>, <code>text</code>, <code>verbose_json</code> with timestamps, or <code>srt</code> and <code>vtt</code> subtitles.</dd>
         <dt><code>model</code></dt><dd>Accepted and ignored. The model selected on Models is used.</dd>
+      </dl>
+      <p><code>POST /v1/audio/speech</code> takes JSON.</p>
+      <dl className="facts">
+        <dt><code>input</code></dt><dd>Required. Up to 4,096 characters.</dd>
+        <dt><code>voice</code></dt><dd><code>F1</code> to <code>F5</code> or <code>M1</code> to <code>M5</code>. Leave it out for the default voice.</dd>
+        <dt><code>language</code></dt><dd>A code such as <code>en</code> or <code>hi</code>. Leave it out to work it out from the text.</dd>
+        <dt><code>response_format</code></dt><dd><code>mp3</code> is the default. Also <code>opus</code>, <code>aac</code>, <code>flac</code>, <code>wav</code> and <code>pcm</code>.</dd>
+        <dt><code>speed</code></dt><dd>0.25 to 4. The default is 1.</dd>
       </dl>
       <p>Errors are <code>{'{"error": {"code": "…", "message": "…"}}'}</code>:</p>
       <dl className="facts">

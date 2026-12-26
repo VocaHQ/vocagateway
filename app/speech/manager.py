@@ -12,7 +12,7 @@ from pathlib import Path
 
 from starlette import status
 
-from app import config, errors, model_manager
+from app import config, errors, model_manager, runtime_config
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, Voice
 from app.speech.encoding import encode
 from app.speech.engine import SherpaSpeechEngine, Speech, SpeechEngine, runtime_available
@@ -78,10 +78,12 @@ class SpeechManager:
         self,
         settings: config.Settings,
         models: model_manager.ModelManager,
+        run_config: runtime_config.RuntimeConfig,
         engine_factory: EngineFactory = SherpaSpeechEngine,
     ) -> None:
         self.settings = settings
         self.models = models
+        self.runtime_config = run_config
         self._engine_factory = engine_factory
         self._engine: SpeechEngine | None = None
         self._engine_model: str | None = None
@@ -96,6 +98,14 @@ class SpeechManager:
             if self.models.installed_path(model.id) is not None:
                 return model
         return None
+
+    def default_voice(self, model: SpeechModel) -> Voice:
+        """The operator's choice, or the first voice when *model* does not have it."""
+        return model.voice(self.runtime_config.speech_voice or "") or model.voices[0]
+
+    def choose_voice(self, voice: Voice) -> None:
+        self.runtime_config.speech_voice = voice.id
+        self.runtime_config.save(self.settings.config_path)
 
     @property
     def busy(self) -> bool:
@@ -251,10 +261,12 @@ def _overloaded() -> errors.APIProblem:
     )
 
 
-def build_manager(settings: config.Settings) -> SpeechManager:
+def build_manager(
+    settings: config.Settings, run_config: runtime_config.RuntimeConfig
+) -> SpeechManager:
     models = model_manager.ModelManager(
         settings.resolved_models_dir() / "speech",
         catalog=tuple(model.as_catalog_model() for model in SPEECH_CATALOG),
         retired_catalog=(),
     )
-    return SpeechManager(settings, models)
+    return SpeechManager(settings, models, run_config)

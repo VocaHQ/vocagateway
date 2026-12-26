@@ -62,7 +62,7 @@ async def create_speech(
     model = manager.require_model()
     chosen = SpeechRequest(
         text=_text(body.input),
-        voice=_voice(model, body.voice),
+        voice=_voice(manager, model, body.voice),
         language=_language(model, body.language),
         response_format=_format(body.response_format),
         speed=body.speed,
@@ -79,6 +79,7 @@ async def list_voices(manager: SpeechDependency) -> SpeechVoicesResponse:
     return SpeechVoicesResponse(
         model=model.id,
         voices=[SpeechVoice(id=voice.id, name=voice.label) for voice in model.voices],
+        default_voice=manager.default_voice(model).id,
         languages=list(model.languages),
         formats=list(FORMATS),
     )
@@ -93,9 +94,13 @@ def _text(raw: str) -> str:
     return text
 
 
-def _voice(model: SpeechModel, raw: str | None) -> Voice:
+def _voice(manager: SpeechManager, model: SpeechModel, raw: str | None) -> Voice:
     if raw is None or raw.lower() in OPENAI_VOICES:
-        return model.voices[0]
+        return manager.default_voice(model)
+    return known_voice(model, raw)
+
+
+def known_voice(model: SpeechModel, raw: str) -> Voice:
     voice = model.voice(raw)
     if voice is None:
         known = ", ".join(entry.id for entry in model.voices)

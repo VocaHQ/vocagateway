@@ -179,7 +179,7 @@ class _AppBuilder:
             pairing_config=pair_cfg,
             config_path=cfg.config_path,
             cleanup=cleanup_manager,
-            speech=speech_manager.build_manager(cfg),
+            speech=speech_manager.build_manager(cfg, pair_cfg),
         )
 
     def _setup_routes(self, app: FastAPI, ctx: context.GatewayContext) -> None:
