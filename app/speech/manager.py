@@ -13,6 +13,7 @@ from pathlib import Path
 from starlette import status
 
 from app import config, errors, model_manager, runtime_config
+from app.logs import get_logger
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, Voice
 from app.speech.downloads import SpeechModelManager
 from app.speech.encoding import encode
@@ -21,6 +22,7 @@ from app.speech.pieces import split
 from app.speech.runtimes import create_engine, runtime_problem
 
 IDLE_SECONDS = 600
+_log = get_logger("speech")
 _DISCONNECT_POLL_SECONDS = 0.25
 
 type Disconnected = Callable[[], Awaitable[bool]]
@@ -116,6 +118,7 @@ class SpeechManager:
         self.runtime_config.speech_model = model.id
         self.runtime_config.speech_voice = voice.id
         self.runtime_config.save(self.settings.config_path)
+        _log.info("The default voice is now %s of %s.", voice.label, model.label)
 
     @property
     def busy(self) -> bool:
@@ -162,6 +165,7 @@ class SpeechManager:
     def unload(self) -> None:
         if self._engine is not None:
             self._engine.close()
+            _log.info("Unloaded the voice model.")
         self._engine = None
         self._engine_model = None
 
@@ -174,11 +178,19 @@ class SpeechManager:
         """
         try:
             async with self._place_in_line():
+                started = time.monotonic()
                 pieces = self._pieces(request)
                 async for chunk in encode(pieces, request.response_format, request.speed):
                     chunks.put_nowait(chunk)
+                _log.info(
+                    "Spoke %d characters in %.1f s with %s.",
+                    len(request.text),
+                    time.monotonic() - started,
+                    request.model.label,
+                )
         except (errors.SpeechProcessError, OSError, RuntimeError) as error:
             # The runtime's own message can quote the text, so it stays out.
+            _log.error("%s could not speak: %s.", request.model.label, type(error).__name__)
             raise errors.APIProblem(
                 status.HTTP_502_BAD_GATEWAY,
                 "speech_failed",
@@ -217,6 +229,7 @@ class SpeechManager:
             self.unload()
             self._engine = self._engine_factory(path, model)
             self._engine_model = model.id
+            _log.info("Loading %s.", model.label)
         return self._engine
 
     @asynccontextmanager

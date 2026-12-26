@@ -423,6 +423,21 @@ state: open the WebUI **Settings** tab and click **Download diagnostics**, or ru
 and dependency status, hardware detection, and operational counters, and never
 includes the bearer token, recordings, transcripts, or session identifiers.
 
+### See what the gateway did
+
+The gateway keeps its latest 1,000 log entries in memory until it restarts: model
+downloads, transcriptions, spoken texts, refused requests and changed keys. Read them
+with the gateway token:
+
+```sh
+curl http://127.0.0.1:8765/v1/admin/logs?limit=50 \
+  -H "Authorization: Bearer $(cat ~/.config/vocagateway/token)"
+```
+
+The same entries go to standard error, so `docker compose logs gateway` and the
+service's own log have them too. They never contain a transcript, a text to speak, a
+token, a session id, or the name of a key or device.
+
 ## A model download fails SHA-256 verification
 
 The gateway pins the expected digest of every catalog model it can

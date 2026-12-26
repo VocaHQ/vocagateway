@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import Protocol
 
 from app import catalog, config, model_manager, runtime_config, system
+from app.logs import get_logger
 from app.models import (
     base,
     faster_whisper,
@@ -20,6 +21,7 @@ from app.models import (
 )
 from app.models.whisperkit import WhisperKitEngine
 
+_log = get_logger("models")
 ENGINE_VOCAMAC = "vocamac"
 ENGINE_HANDY = "handy"
 engine_runs_here = system.engine_runs_here
@@ -451,6 +453,7 @@ class EngineManager:
             raise KeyError(model_id)
         self._builder.resolver.apply_model(self.runtime_config, model_id, str(path))
         self._swap()
+        _log.info("Now transcribing with %s.", model_id)
 
     def forget_if_active(self, model_id: str) -> None:
         path = self.model_manager.installed_path(model_id)
@@ -498,6 +501,7 @@ class EngineManager:
             rc.save(self.config_path)
             return
         self._swap()
+        _log.info("The speech engine settings changed.")
 
     def update_performance(self, device: str, compute_type: str, cpu_threads: int) -> None:
         self.configure(self.runtime_config.engine, device, compute_type, cpu_threads)
@@ -519,6 +523,7 @@ class EngineManager:
             return False
         engine.unload()
         self._model_was_offloaded = True
+        _log.info("Unloaded the speech model while idle.")
         return True
 
     def _resident_engine(self) -> base.MemoryResidentEngine | None:

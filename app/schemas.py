@@ -469,6 +469,16 @@ class SpeechModelEntry(BaseModel):
     error: str | None = None
 
 
+class LogEntryResponse(BaseModel):
+    id: int
+    # The latest time, when it happened several times in a row.
+    time: datetime
+    level: Literal["info", "warning", "error"]
+    area: str
+    message: str
+    count: int
+
+
 class DownloadResponse(BaseModel):
     model_id: str
     status: str

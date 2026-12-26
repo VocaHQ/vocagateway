@@ -16,6 +16,7 @@ from app import (
     context,
     engines,
     errors,
+    logs,
     model_manager,
     readiness,
     runtime_config,
@@ -66,6 +67,7 @@ SECURITY_CSP = (
 # How often the cleanup idle-unload check runs. Cheap: it compares two floats
 # unless a managed worker is actually resident and past its idle window.
 CLEANUP_IDLE_POLL_SECONDS = 5.0
+_log = logs.get_logger("gateway")
 ROUTERS = (
     health.router,
     capabilities.router,
@@ -110,6 +112,7 @@ class _AppBuilder:
             lifespan=_app_lifespan,
         )
         app.state.ctx = ctx
+        app.add_middleware(logs.CrashLog)
         app.add_middleware(_BrowserSecurityHeaders)
         app.add_exception_handler(errors.APIProblem, _api_problem_handler)
         self._setup_routes(app, ctx)
@@ -221,6 +224,15 @@ def select_engine(settings: config.Settings) -> TranscriptionEngine:
 @asynccontextmanager
 async def _app_lifespan(app: FastAPI) -> Any:
     ctx: context.GatewayContext = app.state.ctx
+    with ctx.logs.recording():
+        _log.info("VocaGateway %s started.", context.VERSION)
+        async with _running(app, ctx):
+            yield
+        _log.info("VocaGateway stopped.")
+
+
+@asynccontextmanager
+async def _running(app: FastAPI, ctx: context.GatewayContext) -> Any:
     ctx.service.cleanup_expired()
     warmup_task = asyncio.create_task(ctx.readiness.warmup())
     idle_offload_task = asyncio.create_task(ctx.readiness.monitor_idle_offload())
@@ -305,8 +317,12 @@ def _set_security_headers(headers: MutableHeaders, path: str) -> None:
         headers["Cache-Control"] = "no-cache"
 
 
-async def _api_problem_handler(_: Request, exc: Exception) -> responses.JSONResponse:
+async def _api_problem_handler(request: Request, exc: Exception) -> responses.JSONResponse:
     if isinstance(exc, errors.APIProblem):
+        # The code, not the message: a message may name a file or a device.
+        logs.get_logger("api").warning(
+            "%s was refused: %s (%s).", logs.endpoint(request.scope), exc.code, exc.status_code
+        )
         envelope = schemas.ErrorEnvelope(
             error=schemas.ErrorDetail(
                 code=exc.code,

@@ -28,6 +28,7 @@ from app.catalog import (
     CatalogModel,
     catalog_by_id,
 )
+from app.logs import get_logger
 
 CHUNK_SIZE = 1024 * 1024
 MAXIMUM_DOWNLOAD_ERROR_LENGTH = 600
@@ -52,6 +53,8 @@ _SHA256_PATTERN = re.compile(r"\A[0-9a-f]{64}\Z")
 _MAX_NETWORK_ATTEMPTS = 3
 _RETRY_BACKOFF_SECONDS = 2.0
 MAX_PARALLEL_FILE_DOWNLOADS = 4
+BYTES_PER_MEGABYTE = 1_000_000
+_log = get_logger("models")
 _RETRYABLE_NETWORK_ERRORS = (
     TimeoutError,
     ConnectionError,
@@ -368,6 +371,7 @@ class ModelManager:
             shutil.rmtree(path)
         else:
             path.unlink()
+        _log.info("Deleted %s.", model_id)
         return True
 
     # ----------------------------------------------------------------- inner
@@ -384,6 +388,7 @@ class ModelManager:
             state=DownloadState(model_id=model_id), cancel=threading.Event()
         )
         self._downloads[model_id] = download_handle
+        _log.info("Downloading %s.", model_id)
         download_handle.task = asyncio.create_task(self._guarded(model_id, runner, download_handle))
         return download_handle.state
 
@@ -392,12 +397,16 @@ class ModelManager:
             await runner(download_handle)
         except DownloadCancelled:
             download_handle.state.status = "cancelled"
+            _log.info("Cancelled the download of %s.", model_id)
         except Exception as error:  # noqa: BLE001 - surfaced through the API
             download_handle.state.status = "failed"
             # Long enough that a SHA-256 mismatch message (which embeds two
             # 64-character hex digests plus a nested WhisperKit-style path)
             # isn't clipped before the reader can see what to compare.
             download_handle.state.error = str(error)[:MAXIMUM_DOWNLOAD_ERROR_LENGTH]
+            _log.error("The download of %s failed: %s.", model_id, type(error).__name__)
+        else:
+            _log.info("Downloaded %s.", model_id)
 
     async def _run_catalog_download(
         self, model: CatalogModel, download_handle: _DownloadHandle
@@ -957,6 +966,8 @@ class _DownloadAttempt:
             except _RETRYABLE_NETWORK_ERRORS:
                 if self.expected_sha256 is None or self.received <= before:
                     raise
+                megabytes = self.received // BYTES_PER_MEGABYTE
+                _log.warning("The connection dropped at %d MB. Going on from there.", megabytes)
             time.sleep(_RETRY_BACKOFF_SECONDS)
 
     def prepare_retry(self) -> None:

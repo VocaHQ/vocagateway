@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hmac
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
@@ -19,6 +19,7 @@ from app import (
     storage,
 )
 from app.cleanup.manager import CleanupManager
+from app.logs import LogBook
 from app.speech.manager import SpeechManager
 from app.tokens import FULL_ACCESS, MANAGE, SPEAK, TRANSCRIBE, TokenStore
 
@@ -66,6 +67,7 @@ class GatewayContext:
     # cleanup runtime's lifecycle never touches an ASR selection. Optional only
     # so a context can be assembled without one in a narrow test.
     cleanup: CleanupManager | None = None
+    logs: LogBook = field(default_factory=LogBook)
 
     def permissions(self, supplied: str) -> frozenset[str] | None:
         """What *supplied* may do, or None when it is not a token of this gateway."""
