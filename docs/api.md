@@ -166,9 +166,23 @@ curl http://127.0.0.1:8765/v1/audio/speech \
 | `speed` | 0.25 to 4. Default 1. Above 2 it is hard to understand |
 | `model` | Accepted and ignored |
 
-The answer is the whole audio file. `GET /v1/audio/voices` lists the voices,
-languages and formats. One request is spoken at a time and the rest wait. Text and
-audio are not stored or logged.
+The audio is sent while it is still being spoken, so a player that streams can
+start after the first sentence. `wav` is the exception: it is sent whole, because
+the file starts with its length. To listen as it arrives, with FFmpeg installed:
+
+```sh
+curl -N http://127.0.0.1:8765/v1/audio/speech \
+  -H "Authorization: Bearer $VOCAGATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input": "Your meeting starts at 3. Please bring the report.", "voice": "F1"}' \
+  | ffplay -autoexit -nodisp -loglevel error -
+```
+
+If the model fails part way, the connection closes before the answer is complete,
+so treat an interrupted download as an error.
+
+`GET /v1/audio/voices` lists the voices, languages and formats. One request is
+spoken at a time and the rest wait. Text and audio are not stored or logged.
 
 ## Errors
 

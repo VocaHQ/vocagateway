@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -13,6 +15,7 @@ from app.speech.engine import Speech
 # The range over which one FFmpeg tempo filter keeps every sample.
 _SLOWEST_FILTER = 0.5
 _FASTEST_FILTER = 2
+_READ_BYTES = 65_536
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +29,10 @@ class AudioFormat:
 FORMATS: MappingProxyType[str, AudioFormat] = MappingProxyType(
     {
         "mp3": AudioFormat("audio/mpeg", "mp3", "libmp3lame", ("-b:a", "128k")),
-        "opus": AudioFormat("audio/ogg", "ogg", "libopus", ("-b:a", "48k")),
+        # Short pages, or the first second would be held back.
+        "opus": AudioFormat(
+            "audio/ogg", "ogg", "libopus", ("-b:a", "48k", "-page_duration", "20000")
+        ),
         "aac": AudioFormat("audio/aac", "adts", "aac", ("-b:a", "128k")),
         "flac": AudioFormat("audio/flac", "flac", "flac"),
         "wav": AudioFormat("audio/wav", "wav", "pcm_s16le"),
@@ -37,24 +43,81 @@ FORMATS: MappingProxyType[str, AudioFormat] = MappingProxyType(
 
 
 async def encode(
-    speech: Speech, response_format: str, speed: float, ffmpeg_binary: str = "ffmpeg"
-) -> bytes:
+    pieces: AsyncIterator[Speech],
+    response_format: str,
+    speed: float,
+    ffmpeg_binary: str = "ffmpeg",
+) -> AsyncIterator[bytes]:
+    """Encode *pieces* as they arrive."""
+    encoded = _encoded(pieces, FORMATS[response_format], speed, ffmpeg_binary)
+    if response_format != "wav":
+        async for chunk in encoded:
+            yield chunk
+        return
+    # A wav file starts with its length, so it can only be sent whole.
+    yield _with_wav_length(b"".join([part async for part in encoded]))
+
+
+async def _encoded(
+    pieces: AsyncIterator[Speech], output: AudioFormat, speed: float, ffmpeg_binary: str
+) -> AsyncIterator[bytes]:
+    first = await anext(pieces)
     process = await asyncio.create_subprocess_exec(
         ffmpeg_binary,
-        *_arguments(speech.sample_rate, FORMATS[response_format], speed),
+        *_arguments(first.sample_rate, output, speed),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         start_new_session=True,
     )
+    async with _fed(process, first, pieces) as feeder:
+        async for chunk in _output(process):
+            yield chunk
+        await feeder
+        if await process.wait() != 0:
+            raise SpeechProcessError("FFmpeg could not encode the speech.")
+
+
+@asynccontextmanager
+async def _fed(
+    process: asyncio.subprocess.Process, first: Speech, pieces: AsyncIterator[Speech]
+) -> AsyncIterator[asyncio.Task[None]]:
+    feeder = asyncio.create_task(_feed(process, first, pieces))
     try:
-        encoded, _ = await process.communicate(speech.samples)
-    except BaseException:
-        await reap(process)
-        raise
-    if process.returncode != 0 or not encoded:
-        raise SpeechProcessError("FFmpeg could not encode the speech.")
-    return _with_wav_length(encoded) if response_format == "wav" else encoded
+        yield feeder
+    finally:
+        await _stop(process, feeder)
+
+
+async def _stop(process: asyncio.subprocess.Process, feeder: asyncio.Task[None]) -> None:
+    feeder.cancel()
+    # Until this returns, the model may still be speaking.
+    await asyncio.wait((feeder,))
+    await reap(process)
+
+
+async def _output(process: asyncio.subprocess.Process) -> AsyncIterator[bytes]:
+    assert process.stdout is not None
+    while chunk := await process.stdout.read(_READ_BYTES):
+        yield chunk
+
+
+async def _feed(
+    process: asyncio.subprocess.Process, first: Speech, pieces: AsyncIterator[Speech]
+) -> None:
+    stdin = process.stdin
+    assert stdin is not None
+    try:
+        stdin.write(first.samples)
+        async for piece in pieces:
+            await stdin.drain()
+            stdin.write(piece.samples)
+        await stdin.drain()
+    except (BrokenPipeError, ConnectionResetError):
+        # FFmpeg stopped early. Its exit status says so.
+        return
+    finally:
+        stdin.close()
 
 
 def _arguments(sample_rate: int, output: AudioFormat, speed: float) -> list[str]:
