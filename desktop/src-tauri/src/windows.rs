@@ -29,14 +29,8 @@ const SIZE: (f64, f64) = (1080.0, 760.0);
 const SMALLEST: (f64, f64) = (640.0, 480.0);
 /// A page that takes longer than this is shown anyway, half loaded.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(5);
-/// The dialog plugin replaces `confirm()` in every window with a call to this, so
-/// without it no page could ask before deleting something.
-const ASK: &str = "dialog:allow-message";
-/// All the admin window may ask of the shell.
-const ADMIN_PERMISSIONS: [&str; 1] = [ASK];
 /// What the main page may ask of the shell.
-const MAIN_PERMISSIONS: [&str; 22] = [
-    ASK,
+const MAIN_PERMISSIONS: [&str; 21] = [
     "allow-app-state",
     "allow-server-status",
     "allow-restart-server",
@@ -116,8 +110,8 @@ pub fn show_admin(app: &AppHandle) {
         };
         let result = match app.get_webview_window(ADMIN) {
             Some(window) => focus(&window),
-            None => allow_page(&app, &session, ADMIN, &ADMIN_PERMISSIONS)
-                .and_then(|()| open_page(&app, &session, ADMIN, "", None)),
+            // It gets no permissions: that page never needs the shell.
+            None => open_page(&app, &session, ADMIN, "", None),
         };
         if let Err(error) = result {
             eprintln!("could not open the admin window: {error}");

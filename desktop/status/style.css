@@ -41,7 +41,6 @@ main {
   text-align: center;
 }
 
-img { border-radius: 14px; }
 h1 { margin: 0 0 6px; font-size: 20px; }
 p { margin: 0; max-width: 44ch; color: var(--muted); overflow-wrap: anywhere; }
 progress { width: 200px; accent-color: var(--accent); }

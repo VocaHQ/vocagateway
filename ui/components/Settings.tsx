@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { api, request, token, useApi } from "../lib/api.ts";
 import type { Config, DeviceToken, Status } from "../lib/types.ts";
-import { Card, copyText, Dialog, Field, Loading, PageHead, Switch, useAction } from "./ui.tsx";
+import { Card, copyText, Dialog, Field, Loading, PageHead, saveFile, Switch, useAction, useConfirm } from "./ui.tsx";
 
 const DEVICES = { auto: "Automatic", cpu: "CPU", cuda: "NVIDIA GPU" };
 const PRECISIONS = { auto: "Automatic", int8: "INT8", int8_float16: "INT8 + FP16", float16: "FP16", float32: "FP32" };
@@ -97,6 +97,7 @@ function EngineForm({ config, reload }: { config: Config; reload: () => Promise<
 
 function Devices() {
   const { data, error, reload } = useApi<DeviceToken[]>("/v1/admin/tokens");
+  const confirm = useConfirm();
   const [secret, setSecret] = useState<{ id: string; label: string; token: string; qr: string } | null>(null);
   const { busy, run } = useAction();
   const base = (device: DeviceToken) => `/v1/admin/tokens/${encodeURIComponent(device.id)}`;
@@ -114,7 +115,7 @@ function Devices() {
             {device.revocable && (
               <span className="row">
                 <button type="button" disabled={busy} onClick={async () => {
-                  if (!await confirm(`Create a new code for ${device.label}? Its current token stops working at once.`)) return;
+                  if (!await confirm({ title: `Create a new code for ${device.label}?`, detail: "Its current token stops working at once. The device must scan the new code.", action: "Create new code" })) return;
                   void run(async () => {
                     const next = await api<{ id: string; label: string; token: string }>(`${base(device)}/rotate`, "POST");
                     await reload();
@@ -123,7 +124,7 @@ function Devices() {
                   });
                 }}>New code</button>
                 <button type="button" className="quiet" disabled={busy} onClick={async () => {
-                  if (await confirm(`Revoke ${device.label}? It stops working at once.`))
+                  if (await confirm({ title: `Revoke ${device.label}?`, detail: "It stops working at once. To use it again, pair it with a new code.", action: "Revoke" }))
                     void run(async () => { await api(base(device), "DELETE"); await reload(); }, `${device.label} revoked.`);
                 }}>Revoke</button>
               </span>
@@ -132,9 +133,14 @@ function Devices() {
         ))}
       </ul>
       {secret && (
-        <Dialog title={`Pair ${secret.label} again`} onClose={() => setSecret(null)}>
+        <Dialog
+          title={`Pair ${secret.label} again`}
+          onClose={() => setSecret(null)}
+          keep
+          actions={<button type="button" className="primary" onClick={() => run(() => copyText(secret.token), "Token copied.")}>Copy token</button>}
+        >
+          <p>Scan this in VocaPhone. The code is shown only now.</p>
           <img className="qr-large" src={secret.qr} alt={`Pairing code for ${secret.label}`} />
-          <button type="button" onClick={() => run(() => copyText(secret.token), "Token copied.")}>Copy token</button>
         </Dialog>
       )}
     </Card>
@@ -149,11 +155,7 @@ function ThisBrowser() {
       <div className="row">
         <button type="button" disabled={busy} onClick={() => run(async () => {
           const response = await request("/v1/admin/diagnostics");
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(await response.blob());
-          link.download = `vocagateway-diagnostics-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.json`;
-          link.click();
-          URL.revokeObjectURL(link.href);
+          saveFile(await response.blob(), `vocagateway-diagnostics-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.json`);
         }, "Diagnostics downloaded.")}>Download diagnostics</button>
         <button type="button" className="quiet" onClick={() => { token.clear(); location.reload(); }}>Forget the token</button>
       </div>

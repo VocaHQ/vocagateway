@@ -2,7 +2,7 @@
 
 import { useApi } from "../lib/api.ts";
 import type { Status } from "../lib/types.ts";
-import { Card, PageHead } from "./ui.tsx";
+import { Card } from "./ui.tsx";
 
 const REPOSITORY = "https://github.com/VocaHQ/vocagateway";
 const FAMILY = [
@@ -32,9 +32,13 @@ export function About() {
   const { data } = useApi<Status>("/v1/admin/status");
   return (
     <>
-      <PageHead title="About">
-        Recordings you send here leave your device and are transcribed on this machine. There is no Voca account and no Voca cloud.
-      </PageHead>
+      <section className="card hero">
+        <img src="/assets/voca-logo.svg" width="88" height="88" alt="Voca" />
+        <div>
+          <h1>VocaGateway</h1>
+          <p>Speech to text and back, on a machine you own. Recordings you send here leave your device and stay on this machine. There is no Voca account and no Voca cloud.</p>
+        </div>
+      </section>
       <Card title="This build">
         <dl className="facts">
           <dt>Version</dt><dd>{data?.version ?? "–"}</dd>

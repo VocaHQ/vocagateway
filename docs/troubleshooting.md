@@ -426,8 +426,8 @@ includes the bearer token, recordings, transcripts, or session identifiers.
 ### See what the gateway did
 
 The gateway keeps its latest 1,000 log entries in memory until it restarts: model
-downloads, transcriptions, spoken texts, refused requests and changed keys. Read them
-with the gateway token:
+downloads, transcriptions, spoken texts, refused requests and changed keys. See them
+on the **Logs** page of the WebUI or the desktop app, or with the gateway token:
 
 ```sh
 curl http://127.0.0.1:8765/v1/admin/logs?limit=50 \

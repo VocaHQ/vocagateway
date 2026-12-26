@@ -53,6 +53,37 @@ export function notify(message) {
   setTimeout(() => notice.remove(), 6000);
 }
 
+/** An outline icon from one path, 24 by 24. */
+export function icon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
+}
+
+/** Asks before something that cannot be undone. Always `await` the answer. */
+export const confirm = ({ title, detail, act }) => new Promise((resolve) => {
+  const dialog = h("dialog", {
+    role: "alertdialog", "aria-labelledby": "ask-title", "aria-describedby": "ask-detail",
+    onclose: () => {
+      resolve(dialog.returnValue === "yes");
+      dialog.remove();
+    },
+    onclick: (event) => event.target === dialog && dialog.close(),
+  },
+  h("form", { method: "dialog" },
+    h("div", { class: "dialog-text" }, h("h2", { id: "ask-title" }, title), h("p", { id: "ask-detail" }, detail)),
+    h("div", { class: "buttons" },
+      // First, so that Enter on a dialog nobody read changes nothing.
+      h("button", { value: "no" }, "Cancel"),
+      h("button", { value: "yes", class: "danger" }, act))));
+  document.body.append(dialog);
+  dialog.showModal();
+});
+
 /** Runs what a button does, with the button off meanwhile and any error shown. */
 export function action(run) {
   return async (event) => {

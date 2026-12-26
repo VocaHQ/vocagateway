@@ -172,8 +172,7 @@ def test_the_shell_signs_in_with_the_key_the_web_ui_reads() -> None:
 
 
 def test_pages_wait_for_the_answer_of_a_confirmation() -> None:
-    # In the desktop app confirm() returns a promise, so an answer nobody waits
-    # for always counts as yes.
+    # confirm() returns a promise, so an answer nobody waits for counts as yes.
     sources = list((ROOT / "desktop" / "ui").glob("*.js"))
     sources += (ROOT / "ui" / "components").glob("*.tsx")
     code = "\n".join(source.read_text(encoding="utf-8") for source in sources)
@@ -186,3 +185,11 @@ def test_links_are_opened_by_the_shell_and_not_by_the_page() -> None:
     main = (ROOT / "desktop" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
 
     assert "open_js_links_on_click(false)" in main
+
+
+@pytest.mark.parametrize("copy", ["app/webui", "desktop/ui", "desktop/status"])
+def test_every_logo_is_the_voca_logo(copy: str) -> None:
+    name = "logo.svg" if copy.startswith("desktop") else "voca-logo.svg"
+    official = ROOT / "web" / "assets" / "brand" / "voca-logo.svg"
+
+    assert (ROOT / copy / name).read_bytes() == official.read_bytes()

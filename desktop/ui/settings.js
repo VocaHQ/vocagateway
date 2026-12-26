@@ -1,5 +1,5 @@
 import { shell } from "./api.js";
-import { action, h } from "./dom.js";
+import { action, confirm, h } from "./dom.js";
 
 function row(title, detail, ...controls) {
   return h("li", { class: "row" },
@@ -22,6 +22,12 @@ function toggle(title, detail, checked, change) {
   return row(title, detail, box);
 }
 
+const LINKS = [
+  ["Website", "https://vocagateway.vocahq.com"],
+  ["Report a problem", "https://github.com/VocaHQ/vocagateway/issues"],
+  ["Discord", "https://discord.gg/t6muquAJbm"],
+];
+
 const button = (label, run) => h("button", { type: "button", onclick: action(run) }, label);
 
 export function settings(root) {
@@ -39,7 +45,12 @@ function sections(state) {
     onsubmit: (event) => event.preventDefault(),
   }, port, button("Change", async () => {
     if (!port.reportValidity() || Number(port.value) === state.port) return;
-    await shell("set_port", { port: Number(port.value) });
+    const sure = await confirm({
+      title: `Move to port ${port.value}?`,
+      detail: "The gateway restarts, and every paired phone must be paired again.",
+      act: "Change port",
+    });
+    if (sure) await shell("set_port", { port: Number(port.value) });
   }));
 
   const updateResult = h("p", {}, `This is version ${state.version}.`);
@@ -66,11 +77,27 @@ function sections(state) {
       toggle("Network access", "Lets phones and other computers connect with your access token. Use it only on networks you trust.",
         state.network, (enabled) => shell("set_network", { enabled, view: "settings" })),
       row("Port", "Paired phones must be paired again after a change.", portForm),
-      row("Restart", "Stops what is being transcribed.", button("Restart", () => shell("restart_server", { view: "settings" }))),
-      row("Log", "For finding out what went wrong. It holds no transcripts.", button("Show log", () => shell("open_logs"))),
+      row("Restart", "Stops what is being transcribed.", button("Restart", restart)),
       row("Advanced settings", "Transcript cleanup, processor use, device tokens and diagnostics.",
         button("Open", () => shell("open_admin"))),
     ),
+    h("h2", {}, "About"),
+    h("section", { class: "panel about" },
+      h("img", { src: "logo.svg", width: "64", height: "64", alt: "Voca" }),
+      h("div", { class: "grow" },
+        h("h3", {}, "VocaGateway"),
+        h("p", {}, "Speech to text and back, on this computer. There is no Voca account and no Voca cloud."),
+        h("p", { class: "facts" }, LINKS.map(([label, href]) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, label)))),
+    ),
     h("div", { class: "buttons quit" }, button("Quit VocaGateway", () => shell("quit"))),
   ];
+}
+
+async function restart() {
+  const sure = await confirm({
+    title: "Restart the gateway?",
+    detail: "Whatever is being transcribed or spoken stops. The log starts again.",
+    act: "Restart",
+  });
+  if (sure) await shell("restart_server", { view: "settings" });
 }

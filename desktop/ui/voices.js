@@ -1,5 +1,5 @@
 import { gateway, request, shell } from "./api.js";
-import { action, h, keyed, languageName, notify } from "./dom.js";
+import { action, confirm, h, keyed, languageName, notify } from "./dom.js";
 import { size } from "./models.js";
 import { play } from "./player.js";
 
@@ -24,7 +24,7 @@ function voiceRow(model, change) {
     downloading: () => button("Cancel", () => change("POST", model.id, "/cancel")),
     not_installed: () => model.runtime_available && button("Download", () => change("POST", model.id, "/download"), "primary"),
     installed: () => button("Delete", async () => {
-      if (await confirm(`Delete ${model.label}? You can download it again later.`)) await change("DELETE", model.id);
+      if (await confirm({ title: `Delete ${model.label}?`, detail: `Its ${model.voices.length} voices stop working. This frees ${size(model.size_bytes)}, and you can download it again later.`, act: "Delete" })) await change("DELETE", model.id);
     }),
   }[model.state];
   return h("li", { class: "row" },

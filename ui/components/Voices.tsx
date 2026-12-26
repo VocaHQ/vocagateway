@@ -7,7 +7,7 @@ import { bytes, duration, languageName } from "../lib/format.ts";
 import { play } from "../lib/player.ts";
 import type { VoiceModel, VoiceList } from "../lib/types.ts";
 import type { Go } from "./Shell.tsx";
-import { Card, Field, Loading, PageHead, Progress, useAction } from "./ui.tsx";
+import { Card, Field, Loading, PageHead, Progress, saveFile, useAction, useConfirm } from "./ui.tsx";
 
 const SAMPLE = "Hello! Your meeting starts at half past three, and the ticket costs $20.";
 const speak = (body: Record<string, unknown>, signal?: AbortSignal) =>
@@ -29,7 +29,11 @@ export function Voices({ go }: { go: Go }) {
     <>
       <PageHead title="Voices">Turn text into speech on this machine.</PageHead>
       {ready.length > 0 && <Listen key={ready.map((model) => model.id).join()} models={ready} reloadModels={reload} go={go} />}
-      {data.map((model) => <VoiceModelCard key={model.id} model={model} reload={reload} />)}
+      <Card title={ready.length ? "Voice models" : "Choose a voice model to start"}>
+        <ul className="models">
+          {data.map((model) => <VoiceModelRow key={model.id} model={model} reload={reload} />)}
+        </ul>
+      </Card>
     </>
   );
 }
@@ -78,12 +82,7 @@ function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadMode
     });
   const save = () =>
     run(async () => {
-      const file = URL.createObjectURL(await (await speak(wanted)).blob());
-      const link = document.createElement("a");
-      link.href = file;
-      link.download = "speech.mp3";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(file), 60_000);
+      saveFile(await (await speak(wanted)).blob(), "speech.mp3");
     });
   return (
     <Card title="Listen">
@@ -154,8 +153,9 @@ function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadMode
   );
 }
 
-function VoiceModelCard({ model, reload }: { model: VoiceModel; reload: () => Promise<void> }) {
+function VoiceModelRow({ model, reload }: { model: VoiceModel; reload: () => Promise<void> }) {
   const { busy, run } = useAction();
+  const confirm = useConfirm();
   const path = `/v1/admin/speech/models/${encodeURIComponent(model.id)}`;
   const act = (method: string, action = "", done?: string) =>
     run(async () => {
@@ -163,34 +163,39 @@ function VoiceModelCard({ model, reload }: { model: VoiceModel; reload: () => Pr
       await reload();
     }, done);
   return (
-    <Card title={model.label} aside={model.default && <span className="tag good">Default</span>}>
-      <p>{model.description}</p>
-      <dl className="facts">
-        <dt>Download</dt><dd>{bytes(model.size_bytes)}</dd>
-        <dt>Voices</dt><dd>{model.voices.length}</dd>
-        <dt>Languages</dt><dd>{model.languages.map(languageName).sort().join(", ")}</dd>
-        <dt>Licence</dt>
-        <dd>
-          <a href={model.license_url} target="_blank" rel="noopener noreferrer">{model.license_name}</a>. {model.license_notice}
-        </dd>
-      </dl>
-      {model.runtime_problem && <p className="notice warn">{model.runtime_problem}</p>}
-      {model.error && <p className="notice failed">{model.error}</p>}
-      {model.state === "downloading" && <Progress transfer={model} />}
-      <div className="row">
+    <li className={model.default ? "model active" : "model"}>
+      <div className="model-main">
+        <strong className="model-name">{model.label}</strong>{" "}
+        {model.default && <span className="tag good">Default</span>}
+        <p>{model.description}</p>
+        <p>
+          {bytes(model.size_bytes)} · {model.voices.length} voices · <a href={model.license_url} target="_blank" rel="noopener noreferrer">{model.license_name}</a>
+        </p>
+        <small className="line">{model.license_notice}</small>
+        <details>
+          <summary>{model.languages.length === 1 ? "1 language" : `${model.languages.length} languages`}</summary>
+          <p>{model.languages.map(languageName).sort().join(", ")}</p>
+        </details>
+        {model.runtime_problem && <small className="line">{model.runtime_problem}</small>}
+        {model.error && <small className="line failed">{model.error}</small>}
+      </div>
+      <div className="model-actions">
         {model.state === "downloading" && (
-          <button type="button" disabled={busy} onClick={() => act("POST", "/cancel")}>Cancel</button>
+          <>
+            <Progress transfer={model} />
+            <button type="button" disabled={busy} onClick={() => act("POST", "/cancel")}>Cancel</button>
+          </>
         )}
         {model.state === "not_installed" && model.runtime_available && (
-          <button type="button" className="primary" disabled={busy} onClick={() => act("POST", "/download")}>Download</button>
+          <button type="button" disabled={busy} onClick={() => act("POST", "/download")}>Download</button>
         )}
         {model.state === "installed" && (
           <button type="button" className="quiet" disabled={busy} onClick={async () => {
-            if (await confirm(`Delete ${model.label} from this machine? You can download it again.`))
+            if (await confirm({ title: `Delete ${model.label}?`, detail: `Its ${model.voices.length} voices stop working. This frees ${bytes(model.size_bytes)}, and you can download it again later.`, action: "Delete" }))
               void act("DELETE", "", `${model.label} deleted.`);
           }}>Delete</button>
         )}
       </div>
-    </Card>
+    </li>
   );
 }
