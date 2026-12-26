@@ -6,6 +6,8 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.logs import get_logger
+
 # ~5 minutes of history when the WebUI polls Live operations every 5s.
 HISTORY_MAX = 60
 SAMPLE_MIN_INTERVAL_S = 4.0
@@ -17,6 +19,8 @@ INITIAL_SAMPLE_TIMESTAMP = -SAMPLE_MIN_INTERVAL_S
 # braces guard rather than a real bound: a counter map must never be able to
 # grow with request content.
 MAXIMUM_CLEANUP_REASONS = 24
+MS_PER_SECOND = 1000
+_log = get_logger("transcription")
 CLEANUP_APPLIED = "applied"
 CLEANUP_UNCHANGED = "unchanged"
 CLEANUP_FALLBACK = "fallback"
@@ -172,6 +176,7 @@ class RuntimeMetrics:
             self._last_pipeline = timing if success else None
             _record_latency(self, latency_ms)
             _record_job_locked(self, latency_ms, success=success, timing=timing)
+        _log_result(latency_ms, success=success, timing=timing)
 
     def record_cleanup(self, status: str, reason: str | None, duration_ms: int) -> None:
         """Count one cleanup decision.
@@ -187,6 +192,8 @@ class RuntimeMetrics:
             elif reason is not None and reason in self._cleanup_reasons:
                 self._cleanup_reasons[reason] += 1
             self._cleanup_last_ms = max(0, duration_ms)
+        if status == CLEANUP_FALLBACK:
+            get_logger("cleanup").warning("Left a transcript as it was: %s.", reason)
 
     def snapshot(self, *, sample: bool = False) -> MetricsSnapshot:
         limit = self._concurrency_limit()
@@ -241,6 +248,19 @@ def _maybe_sample_locked(metrics: RuntimeMetrics, uptime_seconds: int) -> None:
         )
     )
     metrics._last_sample_at = now
+
+
+def _log_result(latency_ms: int, *, success: bool, timing: PipelineTiming | None) -> None:
+    seconds = latency_ms / MS_PER_SECOND
+    if success and timing is None:
+        _log.info("Transcribed a live recording of %.1f s.", seconds)
+    elif success and timing is not None:
+        audio_seconds = timing.audio_duration_ms / MS_PER_SECOND
+        _log.info(
+            "Transcribed %.1f s of audio in %.1f s with %s.", audio_seconds, seconds, timing.engine
+        )
+    else:
+        _log.error("A transcription failed after %.1f s.", seconds)
 
 
 def _record_latency(metrics: RuntimeMetrics, latency_ms: int) -> None:

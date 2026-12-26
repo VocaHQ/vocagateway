@@ -8,6 +8,7 @@ from starlette.status import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
 from app.admin_queries import token_entries
 from app.context import BOOTSTRAP_TOKEN_ID, GatewayContextDependency, require_token
 from app.errors import APIProblem
+from app.logs import get_logger
 from app.schemas import (
     DeviceTokenCreateRequest,
     DeviceTokenCreateResponse,
@@ -17,6 +18,7 @@ from app.schemas import (
 )
 from app.tokens import DeviceToken
 
+_log = get_logger("access")
 router = APIRouter(dependencies=[Depends(require_token)])
 
 
@@ -32,6 +34,8 @@ async def create_admin_token(
     body: DeviceTokenCreateRequest, ctx: GatewayContextDependency
 ) -> DeviceTokenCreateResponse:
     record, plaintext = ctx.token_store.create(body.label, body.kind, body.permissions)
+    kind = "An API key" if body.kind == "api" else "A device token"
+    _log.info("%s was created.", kind)
     return _created(record, plaintext)
 
 
@@ -46,7 +50,9 @@ async def revoke_admin_token(
             "Rotate VOCAGATEWAY_TOKEN or its token file instead of revoking it here.",
         )
     revoked = ctx.token_store.revoke(token_id)
-    if not revoked:
+    if revoked:
+        _log.info("A key or device token was revoked.")
+    else:
         response.status_code = HTTP_404_NOT_FOUND
     return DeviceTokenRevokeResponse(revoked=revoked)
 
@@ -67,6 +73,7 @@ async def rotate_admin_token(
             HTTP_404_NOT_FOUND, "token_not_found", "This device token no longer exists."
         )
     record, plaintext = rotated
+    _log.info("A device token was replaced.")
     return _created(record, plaintext)
 
 

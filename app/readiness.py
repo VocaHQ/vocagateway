@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
 from app.engines import EngineProvider
+from app.logs import get_logger
 from app.models.base import EngineHealth, TranscriptionEngine
 
 WarmupState = Literal[
     "pending", "warming", "complete", "unsupported", "unavailable", "failed", "offloaded"
 ]
+_log = get_logger("models")
 INITIAL_CHECK_TIMESTAMP = -1.0
 IDLE_OFFLOAD_POLL_SECONDS = 1.0
 
@@ -83,13 +85,15 @@ class ReadinessMonitor:
             health = await self.probe(force=True)
             if not health.ready:
                 self._warmup_state = "unavailable"
+                _log.warning("No speech model is ready to transcribe.")
                 return
             if not isinstance(engine, WarmableEngine):
                 self._warmup_state = "unsupported"
                 return
             try:
                 warmed_bytes = await engine.warmup()
-            except Exception:
+            except Exception as error:
+                _log.error("%s could not be loaded: %s.", health.name, type(error).__name__)
                 if self.provider.current() is engine:
                     self._warmup_state = "failed"
                 return
@@ -97,6 +101,7 @@ class ReadinessMonitor:
                 self._warmed_bytes = warmed_bytes
                 self._last_warmed_bytes = warmed_bytes
                 self._warmup_state = "complete" if warmed_bytes > 0 else "unsupported"
+                _log.info("%s is ready.", health.name)
                 await self.probe(force=True)
 
     async def monitor_idle_offload(self, poll_seconds: float = IDLE_OFFLOAD_POLL_SECONDS) -> None:
