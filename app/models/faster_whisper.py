@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 from importlib import util as importlib_util
 from pathlib import Path
 from typing import Any
 
 from app import system
 from app.errors import EngineUnavailableError, TranscriptionProcessError
-from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 from app.runtime_config import AUTO_ENGINE
 
 TRANSCRIPTION_TIMEOUT_SECONDS = 180
@@ -75,8 +76,8 @@ class FasterWhisperEngine:
             model, loaded_now = await self._ensure_model()
             load_ms = _elapsed_ms(start_time) if loaded_now else 0
             inf_time = time.monotonic()
-            return EngineTranscription(
-                text=await _run_inference(model, audio_path, options),
+            return replace(
+                await _run_inference(model, audio_path, options),
                 model_load_ms=load_ms,
                 inference_ms=_elapsed_ms(inf_time),
             )
@@ -114,7 +115,9 @@ class FasterWhisperEngine:
         return total
 
 
-async def _run_inference(model: Any, audio_path: Path, options: TranscriptionOptions) -> str:
+async def _run_inference(
+    model: Any, audio_path: Path, options: TranscriptionOptions
+) -> EngineTranscription:
     try:
         transcript = await asyncio.wait_for(
             asyncio.to_thread(_extract_text, model, audio_path, options),
@@ -125,12 +128,14 @@ async def _run_inference(model: Any, audio_path: Path, options: TranscriptionOpt
     except Exception as error:
         detail = str(error)[-MAXIMUM_ERROR_MESSAGE_LENGTH:]
         raise TranscriptionProcessError(f"faster-whisper failed: {detail}") from error
-    if not transcript:
+    if not transcript.text:
         raise TranscriptionProcessError("faster-whisper returned an empty transcript.")
     return transcript
 
 
-def _extract_text(model: Any, audio_path: Path, options: TranscriptionOptions) -> str:
+def _extract_text(
+    model: Any, audio_path: Path, options: TranscriptionOptions
+) -> EngineTranscription:
     """Decode the clip, retrying without VAD when VAD found no speech at all.
 
     The RMS gate in `app.audio` already rejects a silent recording, so an empty
@@ -139,30 +144,37 @@ def _extract_text(model: Any, audio_path: Path, options: TranscriptionOptions) -
     difference between a transcript and a failure, so it is worth the retry.
     """
     transcript = _decode(model, audio_path, options, use_vad=True)
-    if transcript:
+    if transcript.text:
         return transcript
     return _decode(model, audio_path, options, use_vad=False)
 
 
-def _decode(model: Any, audio_path: Path, options: TranscriptionOptions, *, use_vad: bool) -> str:
-    segments, _ = model.transcribe(
+def _decode(
+    model: Any, audio_path: Path, options: TranscriptionOptions, *, use_vad: bool
+) -> EngineTranscription:
+    decoded, _ = model.transcribe(
         str(audio_path),
         language=None if options.language == AUTO_ENGINE else options.language,
         beam_size=1,
         best_of=1,
         temperature=0,
         condition_on_previous_text=False,
-        # Nothing downstream reads segment times — the gateway returns one joined
-        # string — so decoding timestamp tokens is work spent on output nobody uses.
-        without_timestamps=True,
+        # Decoding timestamp tokens is extra work, so only for a client that wants them.
+        without_timestamps=not options.timestamps,
         vad_filter=use_vad,
         vad_parameters={
             "min_silence_duration_ms": VAD_MINIMUM_SILENCE_MS,
             "speech_pad_ms": VAD_SPEECH_PAD_MS,
         },
     )
-    valid_texts = [segment.text.strip() for segment in segments if segment.text.strip()]
-    return " ".join(valid_texts).strip()
+    # A generator: reading it is what runs the decode.
+    spoken = [segment for segment in decoded if segment.text.strip()]
+    segments: tuple[Segment, ...] = ()
+    if options.timestamps:
+        segments = tuple(Segment(part.start, part.end, part.text.strip()) for part in spoken)
+    return EngineTranscription(
+        text=" ".join(segment.text.strip() for segment in spoken), segments=segments
+    )
 
 
 def _has_cuda() -> bool:

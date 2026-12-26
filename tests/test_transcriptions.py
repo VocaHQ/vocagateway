@@ -20,7 +20,7 @@ from starlette.status import (
 from app.config import Settings
 from app.errors import EngineUnavailableError
 from app.main import create_app
-from app.models.base import EngineHealth, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 from app.routes.transcriptions import _AudioForm
 
 TRANSCRIPTIONS = "/v1/audio/transcriptions"
@@ -185,14 +185,14 @@ async def test_unavailable_engine_is_reported(
     assert _error_code(response) == "engine_unavailable"
 
 
-async def test_verbose_json_is_rejected(
+async def test_an_unknown_format_is_rejected(
     client: httpx.AsyncClient, authorization: dict[str, str], audio_bytes: bytes
 ) -> None:
     response = await client.post(
         TRANSCRIPTIONS,
         headers=authorization,
         files=_wav_file(audio_bytes),
-        data={"response_format": "verbose_json"},
+        data={"response_format": "diarized_json"},
     )
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert _error_code(response) == "unsupported_response_format"
@@ -336,3 +336,118 @@ async def test_a_generic_type_needs_an_audio_file_name(
     upload = {"file": ("notes.txt", audio_bytes, "application/octet-stream")}
     response = await client.post(TRANSCRIPTIONS, headers=authorization, files=upload)
     assert response.status_code == HTTP_415_UNSUPPORTED_MEDIA_TYPE
+
+
+class TimedEngine(FakeEngine):
+    async def transcribe(  # type: ignore[override]
+        self, audio_path: Path, options: TranscriptionOptions
+    ) -> EngineTranscription:
+        self.last_options = options
+        segments = (Segment(0, 1.5, "Hello there."), Segment(2, 3.2500000000000004, "Tom & Ann."))
+        return EngineTranscription(
+            "Hello there. Tom & Ann.", segments=segments if options.timestamps else ()
+        )
+
+
+@pytest.fixture
+def timed_engine() -> TimedEngine:
+    return TimedEngine()
+
+
+async def _send(
+    settings: Settings, engine: FakeEngine, audio_bytes: bytes, form: dict[str, str]
+) -> httpx.Response:
+    app = create_app(settings, engine=engine, normalizer=FakeNormalizer())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        return await client.post(
+            TRANSCRIPTIONS,
+            headers={"Authorization": f"Bearer {settings.token}"},
+            files=_wav_file(audio_bytes),
+            data=form,
+        )
+
+
+@pytest.mark.parametrize(
+    ("response_format", "media_type", "expected"),
+    [
+        ("text", "text/plain", "Hello there. Tom & Ann."),
+        (
+            "srt",
+            "application/x-subrip",
+            "1\n00:00:00,000 --> 00:00:01,500\nHello there.\n\n"
+            "2\n00:00:02,000 --> 00:00:03,250\nTom & Ann.\n",
+        ),
+        (
+            "vtt",
+            "text/vtt",
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nHello there.\n\n"
+            "00:00:02.000 --> 00:00:03.250\nTom &amp; Ann.\n",
+        ),
+    ],
+)
+async def test_plain_formats(
+    settings: Settings,
+    timed_engine: TimedEngine,
+    audio_bytes: bytes,
+    response_format: str,
+    media_type: str,
+    expected: str,
+) -> None:
+    response = await _send(
+        settings, timed_engine, audio_bytes, {"response_format": response_format}
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.headers["content-type"].startswith(media_type)
+    assert response.text == expected
+
+
+async def test_verbose_json_lists_the_segments(
+    settings: Settings, timed_engine: TimedEngine, audio_bytes: bytes
+) -> None:
+    response = await _send(
+        settings, timed_engine, audio_bytes, {"response_format": "verbose_json", "language": "en"}
+    )
+    payload = response.json()
+    assert payload["text"] == "Hello there. Tom & Ann."
+    assert payload["language"] == "en"
+    assert payload["segments"][1] == {"id": 1, "start": 2, "end": 3.25, "text": "Tom & Ann."}
+
+
+async def test_plain_json_does_not_ask_for_timestamps(
+    settings: Settings, timed_engine: TimedEngine, audio_bytes: bytes
+) -> None:
+    response = await _send(settings, timed_engine, audio_bytes, {})
+    assert response.json() == {"text": "Hello there. Tom & Ann."}
+    assert timed_engine.last_options is not None
+    assert timed_engine.last_options.timestamps is False
+
+
+async def test_subtitles_need_a_model_that_reports_times(
+    settings: Settings, fake_engine: FakeEngine, audio_bytes: bytes
+) -> None:
+    refused = await _send(settings, fake_engine, audio_bytes, {"response_format": "srt"})
+    assert refused.status_code == HTTP_422_UNPROCESSABLE_CONTENT
+    assert _error_code(refused) == "timestamps_unavailable"
+    verbose = await _send(settings, fake_engine, audio_bytes, {"response_format": "verbose_json"})
+    assert verbose.json()["segments"] == []
+
+
+@pytest.mark.parametrize(
+    ("form", "code"),
+    [
+        ({"response_format": "srt", "cleanup": "conservative"}, "cleanup_not_supported"),
+        ({"timestamp_granularities[]": "word"}, "unsupported_timestamp_granularity"),
+    ],
+)
+async def test_timestamp_requests_that_cannot_be_met(
+    settings: Settings,
+    timed_engine: TimedEngine,
+    audio_bytes: bytes,
+    form: dict[str, str],
+    code: str,
+) -> None:
+    response = await _send(settings, timed_engine, audio_bytes, form)
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert _error_code(response) == code

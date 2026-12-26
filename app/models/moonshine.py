@@ -5,12 +5,13 @@ import json
 import time
 import wave
 from array import array
+from dataclasses import replace
 from importlib import util as importlib_util
 from pathlib import Path
 from typing import Any
 
 from app import errors
-from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 
 MODEL_METADATA = ".vocagateway-model.json"
 STREAMING_ARCHITECTURES = frozenset((2, 3, 4, 5))
@@ -92,8 +93,8 @@ class MoonshineEngine:
             if loaded_now:
                 load_ms = max(0, int((time.monotonic() - start_time) * 1000))
             inf_time = time.monotonic()
-            return EngineTranscription(
-                text=await _run_moonshine_inference(transcriber, audio_path),
+            return replace(
+                await _run_moonshine_inference(transcriber, audio_path),
                 model_load_ms=load_ms,
                 inference_ms=max(0, int((time.monotonic() - inf_time) * 1000)),
             )
@@ -136,9 +137,9 @@ def _check_language(model_lang: str, requested: str) -> None:
         )
 
 
-async def _run_moonshine_inference(transcriber: Any, audio_path: Path) -> str:
+async def _run_moonshine_inference(transcriber: Any, audio_path: Path) -> EngineTranscription:
     try:
-        text = await asyncio.wait_for(
+        outcome = await asyncio.wait_for(
             asyncio.to_thread(_batch_transcribe, transcriber, audio_path),
             timeout=TRANSCRIPTION_TIMEOUT_SECONDS,
         )
@@ -147,9 +148,9 @@ async def _run_moonshine_inference(transcriber: Any, audio_path: Path) -> str:
     except Exception as error:
         detail = str(error)[-MAXIMUM_ERROR_MESSAGE_LENGTH:]
         raise errors.TranscriptionProcessError(f"Moonshine failed: {detail}") from error
-    if not text:
+    if not outcome.text:
         raise errors.TranscriptionProcessError("Moonshine returned an empty transcript.")
-    return text
+    return outcome
 
 
 def _read_metadata(model_root: Path | None) -> dict[str, Any]:
@@ -179,12 +180,19 @@ def _read_wave_pcm(audio_path: Path) -> tuple[int, array[int]]:
     return sample_rate, samples
 
 
-def _batch_transcribe(transcriber: Any, audio_path: Path) -> str:
+def _batch_transcribe(transcriber: Any, audio_path: Path) -> EngineTranscription:
     sample_rate, samples = _read_wave_pcm(audio_path)
     floats = [sample / PCM_SAMPLE_SCALE for sample in samples]
     transcript = transcriber.transcribe_without_streaming(floats, sample_rate)
-    lines = [line.text.strip() for line in transcript.lines if line.text.strip()]
-    return " ".join(lines).strip()
+    # Moonshine times its lines whether or not anyone asks.
+    segments = tuple(
+        Segment(line.start_time, line.start_time + line.duration, line.text.strip())
+        for line in transcript.lines
+        if line.text.strip()
+    )
+    return EngineTranscription(
+        text=" ".join(segment.text for segment in segments), segments=segments
+    )
 
 
 def _start_stream(transcriber: Any) -> Any:

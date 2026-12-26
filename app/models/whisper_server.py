@@ -12,9 +12,10 @@ import time
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 from app import errors
+from app.models.base import EngineTranscription, Segment
 
 LOOPBACK_HOST = "127.0.0.1"
 SERVER_BINARY_NAME = "whisper-server"
@@ -44,6 +45,7 @@ BOUNDARY_TOKEN_BYTES = 12
 MAXIMUM_SERVER_ERROR_LENGTH = 240
 DIAGNOSTIC_TAIL_BYTES = 2048
 TEXT_RESPONSE_FORMAT = "text"
+TIMED_RESPONSE_FORMAT = "verbose_json"
 JSON_MEDIA_TYPE = "json"
 HTTP_OK = 200
 HEXADECIMAL = 16
@@ -195,14 +197,19 @@ class WhisperServerWorker:
             self.stop(force=True)
 
     async def transcribe(
-        self, audio_path: Path, language: str, *, deadline: float | None = None
-    ) -> str:
+        self,
+        audio_path: Path,
+        language: str,
+        *,
+        timestamps: bool = False,
+        deadline: float | None = None,
+    ) -> EngineTranscription:
         if not self.is_running:
             raise WhisperServerUnavailable("The whisper.cpp worker is not running.")
         interrupted = False
         try:
             return await asyncio.wait_for(
-                _ServerHttp.transcribe(self._port, audio_path, language),
+                _ServerHttp.transcribe(self._port, audio_path, language, timestamps=timestamps),
                 timeout=time_budget(deadline, REQUEST_TIMEOUT_SECONDS),
             )
         except TimeoutError as error:
@@ -388,16 +395,19 @@ class _ServerHttp:
     """
 
     @classmethod
-    async def transcribe(cls, port: int, audio_path: Path, language: str) -> str:
+    async def transcribe(
+        cls, port: int, audio_path: Path, language: str, *, timestamps: bool = False
+    ) -> EngineTranscription:
         audio = await asyncio.to_thread(audio_path.read_bytes)
-        reply = await cls._exchange(port, cls._inference_parts(language, audio_path.name, audio))
+        fields = cls._inference_fields(language, timestamps=timestamps)
+        reply = await cls._exchange(port, cls._parts(fields, audio, file_name=audio_path.name))
         if reply.status != HTTP_OK:
             detail = reply.body.decode("utf-8", errors="replace")[-MAXIMUM_SERVER_ERROR_LENGTH:]
             raise errors.TranscriptionProcessError(
                 f"The whisper.cpp worker rejected the audio: {detail}"
             )
         transcript = cls._decode(reply.body, reply.content_type)
-        if not transcript:
+        if not transcript.text:
             raise errors.TranscriptionProcessError("The transcription result was empty.")
         return transcript
 
@@ -506,7 +516,7 @@ class _ServerHttp:
             await reader.readexactly(len(CRLF_BYTES))
 
     @classmethod
-    def _decode(cls, payload: bytes, content_type: str) -> str:
+    def _decode(cls, payload: bytes, content_type: str) -> EngineTranscription:
         """`response_format=text` answers in text; older builds wrap it in JSON.
 
         The content type decides, never the first character: a dictated line
@@ -515,7 +525,7 @@ class _ServerHttp:
         """
         decoded = payload.decode("utf-8", errors="replace").strip()
         if JSON_MEDIA_TYPE not in content_type.lower():
-            return decoded
+            return EngineTranscription(decoded)
         try:
             document = json.loads(decoded)
         except json.JSONDecodeError as error:
@@ -523,21 +533,34 @@ class _ServerHttp:
         text = document.get("text") if isinstance(document, dict) else None
         if not isinstance(text, str):
             raise errors.TranscriptionProcessError(INVALID_RESPONSE)
-        return text.strip()
+        return EngineTranscription(text.strip(), segments=cls._segments(document))
 
     @classmethod
-    def _inference_parts(cls, language: str, file_name: str, audio: bytes) -> list[bytes]:
-        fields = [
-            ("response_format", TEXT_RESPONSE_FORMAT),
+    def _segments(cls, document: dict[str, Any]) -> tuple[Segment, ...]:
+        try:
+            timed = [
+                Segment(float(part["start"]), float(part["end"]), str(part["text"]).strip())
+                for part in document.get("segments", ())
+            ]
+        except (LookupError, TypeError, ValueError) as error:
+            raise errors.TranscriptionProcessError(INVALID_RESPONSE) from error
+        return tuple(segment for segment in timed if segment.text)
+
+    @classmethod
+    def _inference_fields(cls, language: str, *, timestamps: bool) -> list[tuple[str, str]]:
+        return [
+            (
+                "response_format",
+                TIMED_RESPONSE_FORMAT if timestamps else TEXT_RESPONSE_FORMAT,
+            ),
             ("language", language),
             # The server's defaults are `no_timestamps=false` and, with
             # `token_timestamps` unset, `token_timestamps = !no_timestamps`.
             # `response_format=text` only hides the timestamps — it still pays
             # for decoding them and for the token-level pass over the signal.
-            ("no_timestamps", "true"),
+            ("no_timestamps", "false" if timestamps else "true"),
             ("token_timestamps", "false"),
         ]
-        return cls._parts(fields, audio, file_name=file_name)
 
     @classmethod
     def _parts(

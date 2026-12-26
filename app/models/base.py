@@ -16,6 +16,17 @@ class EngineHealth:
 class TranscriptionOptions:
     language: str
     style: str
+    # Asked for only when a client wants them: some engines decode slower for it.
+    timestamps: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    """A stretch of speech, in seconds from the start of the recording."""
+
+    start: float
+    end: float
+    text: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +34,8 @@ class EngineTranscription:
     text: str
     model_load_ms: int = 0
     inference_ms: int = 0
+    # Empty when not asked for, or when this engine or model cannot tell.
+    segments: tuple[Segment, ...] = ()
 
 
 class TranscriptionEngine(Protocol):

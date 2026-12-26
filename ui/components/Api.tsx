@@ -105,6 +105,7 @@ function Reference() {
         <dt><code>file</code></dt><dd>Required. wav, mp3, m4a, mp4, flac, ogg, opus or webm, up to 25 MB{health && ` and ${health.maximum_duration_seconds / 60} minutes`}.</dd>
         <dt><code>language</code></dt><dd>A code such as <code>en</code> or <code>hi</code>. Leave it out to detect it, if the model can.</dd>
         <dt><code>cleanup</code></dt><dd><code>conservative</code> corrects the transcript with the cleanup model. <code>off</code> is the default.</dd>
+        <dt><code>response_format</code></dt><dd><code>json</code>, <code>text</code>, <code>verbose_json</code> with timestamps, or <code>srt</code> and <code>vtt</code> subtitles.</dd>
         <dt><code>model</code></dt><dd>Accepted and ignored. The model selected on Models is used.</dd>
       </dl>
       <p>Errors are <code>{'{"error": {"code": "…", "message": "…"}}'}</code>:</p>
@@ -113,7 +114,7 @@ function Reference() {
         <dt>403</dt><dd>An API key was used for something other than transcribing.</dd>
         <dt>413</dt><dd>The file is too large.</dd>
         <dt>415</dt><dd>The file type is not supported.</dd>
-        <dt>422</dt><dd>The recording is empty, silent, too long or unreadable, or the language is not supported.</dd>
+        <dt>422</dt><dd>The recording is empty, silent, too long or unreadable, or the model cannot do what was asked.</dd>
         <dt>503</dt><dd>No model is ready, or too many requests are waiting. Try again shortly.</dd>
       </dl>
     </Card>

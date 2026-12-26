@@ -10,7 +10,7 @@ import pytest
 from app.catalog import CatalogModel
 from app.errors import EngineUnavailableError, LanguageUnsupportedError, TranscriptionProcessError
 from app.models import whisper_server
-from app.models.base import MemoryResidentEngine, TranscriptionOptions
+from app.models.base import MemoryResidentEngine, Segment, TranscriptionOptions
 from app.models.whisper_cpp import (
     DECODER_BEAM_SIZE,
     DECODER_BEST_OF,
@@ -865,7 +865,8 @@ async def test_the_reply_is_read_by_its_own_framing_and_type(
     server = await _reply_once(payload)
     port = int(server.sockets[0].getsockname()[1])
     try:
-        assert await whisper_server._ServerHttp.transcribe(port, audio, "en") == expected
+        reply = await whisper_server._ServerHttp.transcribe(port, audio, "en")
+        assert reply.text == expected
     finally:
         server.close()
         await server.wait_closed()
@@ -877,3 +878,41 @@ def test_the_engine_answers_the_idle_offload_protocol(tmp_path: Path) -> None:
 
     assert isinstance(engine, MemoryResidentEngine)
     assert engine.model_is_resident is False
+
+
+async def test_the_worker_reports_segments_when_asked(tmp_path: Path) -> None:
+    reply = b'{"text":" one two","segments":[{"start":0.5,"end":1.0,"text":" one two"}]}'
+    audio = tmp_path / AUDIO_FILE_NAME
+    audio.write_bytes(AUDIO_BYTES)
+    server = await _reply_once(_framed(b"application/json", reply))
+    async with server:
+        port = int(server.sockets[0].getsockname()[1])
+        timed = await whisper_server._ServerHttp.transcribe(port, audio, "en", timestamps=True)
+    assert timed.segments == (Segment(0.5, 1, "one two"),)
+
+
+async def test_the_cli_reports_segments_when_asked(tmp_path: Path) -> None:
+    binary = tmp_path / WHISPER_BINARY_NAME
+    _write_binary(
+        binary,
+        r"""#!/bin/sh
+printf '%s\n' "$@" > "$0.args"
+of=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -of) of="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf 'one two' > "$of.txt"
+printf '{"transcription":[{"offsets":{"from":500,"to":1000},"text":" one two"}]}' > "$of.json"
+""",
+    )
+    (tmp_path / MODEL_FILE_NAME).write_bytes(MODEL_BYTES)
+    audio = tmp_path / AUDIO_FILE_NAME
+    audio.write_bytes(AUDIO_BYTES)
+    timed = await _cli_engine(binary, tmp_path / MODEL_FILE_NAME).transcribe(
+        audio, TranscriptionOptions(AUTO_LANGUAGE, RAW_STYLE, timestamps=True)
+    )
+    assert timed.segments == (Segment(0.5, 1, "one two"),)
+    assert "-nt" not in (tmp_path / "whisper-cli.args").read_text(encoding="utf-8").splitlines()

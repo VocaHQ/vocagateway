@@ -2,20 +2,25 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import secrets
 import shutil
 import socket
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from urllib.request import Request, urlopen
 
 from app import errors
-from app.models.base import EngineHealth, EngineTranscription, TranscriptionOptions
+from app.models.base import EngineHealth, EngineTranscription, Segment, TranscriptionOptions
 
 TRANSCRIPTION_TIMEOUT_SECONDS = 180
 HTTP_SUCCESS_STATUS = 200
 MAXIMUM_CLI_ERROR_LENGTH = 200
+# Whisper's own marks, such as <|0.00|>, which some builds leave in segment text.
+SPECIAL_TOKEN = re.compile(r"<\|[^|]*\|>")
 SERVER_TOKEN_BYTES = 12
 MAXIMUM_SERVER_ERROR_LENGTH = 240
 
@@ -41,18 +46,37 @@ class _ServerHttp:
         server: _WhisperKitServer,
         model_path: Path,
         audio_path: Path,
-        language: str,
-    ) -> str:
+        options: TranscriptionOptions,
+    ) -> EngineTranscription:
         if server.process.poll() is not None:
             raise _PersistentServerUnavailable("WhisperKit's local server stopped.")
-        request = cls._request(server, model_path, audio_path, language)
+        request = cls._request(server, model_path, audio_path, options)
         payload = cls._load_payload(request)
         transcript = payload.get("text") if isinstance(payload, dict) else None
         if not isinstance(transcript, str):
             raise errors.TranscriptionProcessError(
                 "WhisperKit returned an invalid server response."
             )
-        return transcript.strip()
+        return EngineTranscription(
+            transcript.strip(), segments=cls._segments(payload) if options.timestamps else ()
+        )
+
+    @classmethod
+    def _segments(cls, payload: Any) -> tuple[Segment, ...]:
+        try:
+            timed = [
+                Segment(
+                    float(part["start"]),
+                    float(part["end"]),
+                    SPECIAL_TOKEN.sub("", str(part["text"])).strip(),
+                )
+                for part in payload.get("segments", ())
+            ]
+        except (LookupError, TypeError, ValueError) as error:
+            raise errors.TranscriptionProcessError(
+                "WhisperKit returned an invalid server response."
+            ) from error
+        return tuple(segment for segment in timed if segment.text)
 
     @classmethod
     def _request(
@@ -60,12 +84,14 @@ class _ServerHttp:
         server: _WhisperKitServer,
         model_path: Path,
         audio_path: Path,
-        language: str,
+        options: TranscriptionOptions,
     ) -> Request:
         boundary = f"vocagateway-{secrets.token_hex(SERVER_TOKEN_BYTES)}"
         fields = [("model", model_path.name)]
-        if language != "auto":
-            fields.append(("language", language))
+        if options.language != "auto":
+            fields.append(("language", options.language))
+        if options.timestamps:
+            fields.append(("response_format", "verbose_json"))
         return Request(
             f"http://127.0.0.1:{server.port}/v1/audio/transcriptions",
             data=cls._multipart_body(boundary, fields, audio_path),
@@ -416,7 +442,7 @@ class _Inference:
                     server,
                     model_path,
                     self.audio_path,
-                    self.options.language,
+                    self.options,
                 ),
                 timeout=TRANSCRIPTION_TIMEOUT_SECONDS,
             )
@@ -426,10 +452,10 @@ class _Inference:
             await asyncio.to_thread(self._discard, server)
             await self._reload()
             return None
-        if not transcript:
+        if not transcript.text:
             raise errors.TranscriptionProcessError("WhisperKit returned an empty transcript.")
-        return EngineTranscription(
-            text=transcript,
+        return replace(
+            transcript,
             model_load_ms=self.model_load_ms,
             inference_ms=_ServerProcess.elapsed_ms(inference_started),
         )
