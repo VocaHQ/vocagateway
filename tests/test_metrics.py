@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from app.metrics import HISTORY_MAX, RuntimeMetrics
+from app.metrics import HISTORY_MAX, RECENT_JOBS_MAX, PipelineTiming, RuntimeMetrics
+from app.serializers import metrics_status
 
 SUCCESSFUL_TRANSCRIPTION_LATENCY_MS = 120
 FAILED_TRANSCRIPTION_LATENCY_MS = 280
@@ -132,3 +133,45 @@ def test_cleanup_latest_zero_duration_does_not_show_a_previous_pass() -> None:
     assert snapshot.disabled == 1
     assert snapshot.skipped == 1
     assert snapshot.last_ms == 0
+
+
+def _timing(total_ms: int, audio_ms: int) -> PipelineTiming:
+    return PipelineTiming(
+        total_ms=total_ms,
+        normalization_ms=20,
+        model_load_ms=0,
+        inference_ms=total_ms - 20,
+        audio_duration_ms=audio_ms,
+        real_time_factor=None,
+        engine="sherpa-onnx:test",
+        peak_memory_mb=None,
+    )
+
+
+def test_recent_jobs_tell_uploads_streams_and_failures_apart() -> None:
+    metrics = RuntimeMetrics(1)
+    metrics.record_result(500, success=True, timing=_timing(500, 4000))
+    metrics.record_result(9000, success=True)
+    metrics.record_result(30, success=False)
+
+    status = metrics_status(metrics.snapshot())
+
+    assert [job.outcome for job in status.recent_jobs] == ["completed", "live", "failed"]
+    assert [job.sequence for job in status.recent_jobs] == [1, 2, 3]
+    assert status.recent_jobs[0].inference_ms == 480
+    assert status.recent_jobs[1].inference_ms is None
+    # Only a recording whose length is known counts towards the total.
+    assert status.audio_transcribed_ms == 4000
+
+
+def test_recent_jobs_are_capped_but_the_audio_total_is_not() -> None:
+    metrics = RuntimeMetrics(1)
+    recorded = RECENT_JOBS_MAX + 5
+    for _ in range(recorded):
+        metrics.record_result(100, success=True, timing=_timing(100, 1000))
+
+    snapshot = metrics.snapshot()
+
+    assert len(snapshot.recent_jobs) == RECENT_JOBS_MAX
+    assert snapshot.recent_jobs[-1].sequence == recorded
+    assert snapshot.audio_transcribed_ms == recorded * 1000

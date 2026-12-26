@@ -9,6 +9,8 @@ from dataclasses import dataclass
 # ~5 minutes of history when the WebUI polls Live operations every 5s.
 HISTORY_MAX = 60
 SAMPLE_MIN_INTERVAL_S = 4.0
+# Enough for a steady median, and as many bars as the Overview can draw.
+RECENT_JOBS_MAX = 60
 # A deliberately old value guarantees the first requested sample is retained.
 INITIAL_SAMPLE_TIMESTAMP = -SAMPLE_MIN_INTERVAL_S
 # The cleanup reason vocabulary is a closed enum, so this cap is a belt-and-
@@ -45,6 +47,21 @@ class MetricsSample:
 
 
 @dataclass(frozen=True, slots=True)
+class JobRecord:
+    """How long one finished recording took. Never what was said, or by whom.
+
+    `timing` is absent for a failure, and for a live stream: a stream lasts as
+    long as the speaker does, so its duration says nothing about speed.
+    """
+
+    sequence: int
+    uptime_seconds: int
+    success: bool
+    total_ms: int
+    timing: PipelineTiming | None
+
+
+@dataclass(frozen=True, slots=True)
 class CleanupCounters:
     """Text-free cleanup tallies: how often each outcome happened, never what."""
 
@@ -71,6 +88,8 @@ class MetricsSnapshot:
     last_pipeline: PipelineTiming | None
     history: tuple[MetricsSample, ...]
     cleanup: CleanupCounters = CleanupCounters()
+    audio_transcribed_ms: int = 0
+    recent_jobs: tuple[JobRecord, ...] = ()
 
 
 class RuntimeMetrics:
@@ -93,6 +112,8 @@ class RuntimeMetrics:
         self._last_latency_ms: int | None = None
         self._last_pipeline: PipelineTiming | None = None
         self._history: deque[MetricsSample] = deque(maxlen=HISTORY_MAX)
+        self._recent_jobs: deque[JobRecord] = deque(maxlen=RECENT_JOBS_MAX)
+        self._audio_transcribed_ms = 0
         self._last_sample_at = INITIAL_SAMPLE_TIMESTAMP
         self._cleanup_totals: dict[str, int] = {}
         self._cleanup_reasons: dict[str, int] = {}
@@ -150,6 +171,7 @@ class RuntimeMetrics:
                 self._failed_transcriptions += 1
             self._last_pipeline = timing if success else None
             _record_latency(self, latency_ms)
+            _record_job_locked(self, latency_ms, success=success, timing=timing)
 
     def record_cleanup(self, status: str, reason: str | None, duration_ms: int) -> None:
         """Count one cleanup decision.
@@ -187,6 +209,8 @@ class RuntimeMetrics:
                 last_pipeline=self._last_pipeline,
                 history=tuple(self._history),
                 cleanup=self._cleanup_counters(),
+                audio_transcribed_ms=self._audio_transcribed_ms,
+                recent_jobs=tuple(self._recent_jobs),
             )
 
     def _cleanup_counters(self) -> CleanupCounters:
@@ -223,3 +247,19 @@ def _record_latency(metrics: RuntimeMetrics, latency_ms: int) -> None:
     safe_latency = max(0, latency_ms)
     metrics._total_latency_ms += safe_latency
     metrics._last_latency_ms = safe_latency
+
+
+def _record_job_locked(
+    metrics: RuntimeMetrics, latency_ms: int, *, success: bool, timing: PipelineTiming | None
+) -> None:
+    if success and timing is not None:
+        metrics._audio_transcribed_ms += timing.audio_duration_ms
+    metrics._recent_jobs.append(
+        JobRecord(
+            sequence=metrics._successful_transcriptions + metrics._failed_transcriptions,
+            uptime_seconds=max(0, int(time.monotonic() - metrics._started_at)),
+            success=success,
+            total_ms=max(0, latency_ms),
+            timing=timing if success else None,
+        )
+    )

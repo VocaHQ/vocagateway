@@ -309,6 +309,8 @@ async def test_status_reports_system_and_setup(
         "cleanup_last_ms": None,
         "cleanup_reasons": {},
         "history": payload[METRICS_KEY]["history"],
+        "audio_transcribed_ms": 0,
+        "recent_jobs": [],
     }
     assert isinstance(payload[METRICS_KEY]["history"], list)
     assert payload[METRICS_KEY]["concurrency_limit"] in {1, 2}

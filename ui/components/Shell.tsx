@@ -11,12 +11,12 @@ import { Models } from "./Models.tsx";
 import { Overview } from "./Overview.tsx";
 import { Pair } from "./Pair.tsx";
 import { Settings } from "./Settings.tsx";
-import { ToastProvider } from "./ui.tsx";
+import { Loading, ToastProvider } from "./ui.tsx";
 
 export type Go = (page: string) => void;
 
-const PAGES: Record<string, { label: string; icon: string; view: (go: Go) => ReactNode }> = {
-  overview: { label: "Overview", icon: "M3 10l9-7 9 7v10H3zM9 20v-7h6v7", view: (go) => <Overview go={go} /> },
+const PAGES: Record<string, { label: string; icon: string; view: (go: Go, status: Status) => ReactNode }> = {
+  overview: { label: "Overview", icon: "M3 10l9-7 9 7v10H3zM9 20v-7h6v7", view: (go, status) => <Overview go={go} status={status} /> },
   models: { label: "Models", icon: "M4 4h16v6H4zM4 14h16v6H4z", view: () => <Models /> },
   cleanup: { label: "Cleanup", icon: "M4 7h16M4 12h10M4 17h7M17 14l1.5 3L22 18.5l-3.5 1.5L17 23l-1.5-3L12 18.5l3.5-1.5z", view: () => <Cleanup /> },
   pair: { label: "Pair & test", icon: "M8 2h8v20H8zM11 18h2", view: () => <Pair /> },
@@ -96,7 +96,8 @@ function SignIn({ refusal, onDone }: { refusal: string; onDone: () => void }) {
 
 function Workspace() {
   const [page, setPage] = useState(pageFromAddress);
-  const { data: status } = useApi<Status>("/v1/admin/status", 5000);
+  // The one place that reads the status; the Overview shows this same answer.
+  const { data: status, error } = useApi<Status>("/v1/admin/status", page === "overview" ? 2000 : 5000);
 
   const go = useCallback<Go>((name) => {
     history.pushState(null, "", `#${name}`);
@@ -114,7 +115,8 @@ function Workspace() {
     };
   }, []);
 
-  const ready = status?.engine.ready;
+  const lost = Boolean(status && error);
+  const ready = status?.engine.ready && !lost;
   return (
     <div className="layout">
       <a className="skip" href="#content" onClick={(event) => {
@@ -147,16 +149,21 @@ function Workspace() {
         <button type="button" className="engine" onClick={() => go("models")}>
           <span className={ready ? "dot on" : "dot"} aria-hidden="true" />
           <span>
-            <strong>{!status ? "Connecting" : ready ? "Ready" : "Not ready"}</strong>
+            <strong>{!status ? "Connecting" : lost ? "Reconnecting" : ready ? "Ready" : "Not ready"}</strong>
             <small>{status ? engineLabel(status.engine.name) : " "}</small>
           </span>
         </button>
         <ThemeButton />
       </aside>
       <main id="content" tabIndex={-1}>
+        {lost && (
+          <p className="notice failed" role="alert">
+            The gateway is not answering. What you see is from the last answer; this page keeps trying.
+          </p>
+        )}
         {status && <ExposureNotice host={status.bind_host} />}
         <div className="page" key={page}>
-          {PAGES[page]!.view(go)}
+          {page === "overview" && !status ? <Loading error={error} /> : PAGES[page]!.view(go, status!)}
         </div>
       </main>
     </div>

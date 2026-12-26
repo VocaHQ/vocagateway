@@ -1,53 +1,60 @@
 "use client";
 
-import { useState } from "react";
-
-import { useApi } from "../lib/api.ts";
-import { duration, engineLabel, uptime } from "../lib/format.ts";
-import type { HistoryPoint, Metrics, Status } from "../lib/types.ts";
+import { duration, engineLabel, span, times, uptime } from "../lib/format.ts";
+import { byModel, successRate, summarise } from "../lib/stats.ts";
+import type { Metrics, Status } from "../lib/types.ts";
+import { RecentJobs } from "./RecentJobs.tsx";
 import type { Go } from "./Shell.tsx";
-import { Card, Loading, PageHead } from "./ui.tsx";
+import { Card, PageHead } from "./ui.tsx";
 
-export function Overview({ go }: { go: Go }) {
-  const { data, error } = useApi<Status>("/v1/admin/status", 5000);
-  if (!data) return <Loading error={error} />;
-  const { metrics, system, setup } = data;
-  const ready = data.engine.ready;
+export function Overview({ status, go }: { status: Status; go: Go }) {
+  const { metrics, system, setup, dependencies } = status;
+  const ready = status.engine.ready;
+  const recent = summarise(metrics.recent_jobs);
+  const rate = successRate(metrics.successful_transcriptions, metrics.failed_transcriptions);
+  const missing = dependencies.filter((tool) => !tool.available);
   return (
     <>
-      <PageHead title={ready ? "Ready to transcribe" : "Finish setting up"}>
-        {ready
-          ? `${engineLabel(data.engine.name)} · up ${uptime(metrics.uptime_seconds)}`
-          : "The gateway is running, but it cannot transcribe yet."}
-      </PageHead>
+      <div className="overview-head">
+        <PageHead title={ready ? "Ready to transcribe" : "Finish setting up"}>
+          {ready
+            ? `${engineLabel(status.engine.name)} · up ${uptime(metrics.uptime_seconds)}`
+            : "The gateway is running, but it cannot transcribe yet."}
+        </PageHead>
+        <Workload metrics={metrics} />
+      </div>
       {!ready && <Setup setup={setup} go={go} />}
 
       <div className="tiles">
-        <Tile label="Last transcription" value={duration(metrics.last_latency_ms)} detail={`${duration(metrics.average_latency_ms)} on average`} />
         <Tile
-          label="Real-time factor"
-          value={metrics.real_time_factor == null ? "–" : `${metrics.real_time_factor.toFixed(2)}×`}
-          detail="Under 1 beats real time"
+          label="Speed"
+          value={recent.speed == null ? "–" : times(recent.speed)}
+          detail={recent.speed == null ? "Measured on your first recording" : `A 10 s recording takes ${duration(10_000 / recent.speed)}`}
         />
         <Tile
-          label="Transcribed"
-          value={String(metrics.successful_transcriptions)}
+          label="Typical wait"
+          value={duration(recent.typical)}
+          detail={recent.slow == null ? "From upload to text" : `9 in 10 are done within ${duration(recent.slow)}`}
+        />
+        <Tile
+          label="Audio transcribed"
+          value={metrics.audio_transcribed_ms ? span(metrics.audio_transcribed_ms) : "–"}
+          detail={`${metrics.successful_transcriptions} ${metrics.successful_transcriptions === 1 ? "recording" : "recordings"} since start`}
+        />
+        <Tile
+          label="Success rate"
+          value={rate == null ? "–" : `${rate}%`}
           detail={`${metrics.failed_transcriptions} failed · ${metrics.rejected_transcriptions} refused`}
-        />
-        <Tile
-          label="Working now"
-          value={`${metrics.active_transcriptions} of ${metrics.concurrency_limit}`}
-          detail={`${metrics.queue_depth} waiting`}
         />
       </div>
 
+      <Card title="Recent recordings">
+        <RecentJobs jobs={metrics.recent_jobs} onTest={() => go("pair")} />
+      </Card>
+
       <div className="columns">
-        <Card title="Latency">
-          <Latency history={metrics.history} />
-        </Card>
-        <Card title="Where the last one spent its time">
-          <Pipeline metrics={metrics} />
-        </Card>
+        <Models metrics={metrics} go={go} />
+        <CleanupCard metrics={metrics} go={go} />
       </div>
 
       <div className="columns">
@@ -56,36 +63,49 @@ export function Overview({ go }: { go: Go }) {
             <dt>Processor</dt><dd>{system.chip || system.arch}</dd>
             <dt>Cores</dt><dd>{system.effective_cpus} usable of {system.logical_cpus}</dd>
             <dt>Memory</dt><dd>{system.ram_gb} GB</dd>
+            {metrics.peak_memory_mb != null && (
+              <><dt>Gateway’s peak</dt><dd>{(metrics.peak_memory_mb / 1024).toFixed(1)} GB</dd></>
+            )}
             <dt>Acceleration</dt><dd>{system.accelerators.join(", ") || "CPU"}</dd>
             <dt>System</dt><dd>{system.os}{system.containerized ? " in a container" : ""}</dd>
           </dl>
         </Card>
-        <Card title="Libraries and tools">
-          <ul className="plain">
-            {data.dependencies.toSorted((a, b) => Number(b.available) - Number(a.available)).map((tool) => (
-              <li key={tool.name}>
-                <span className={tool.available ? "dot on" : "dot"} aria-hidden="true" />
-                <span>
-                  {tool.name} <small>{tool.available ? "found" : "not found"}</small>
-                  {!tool.available && tool.install_hint && <small className="line">{tool.install_hint}</small>}
-                </span>
-              </li>
+        <Card
+          title="Libraries and tools"
+          aside={<small>{dependencies.length - missing.length} of {dependencies.length} found</small>}
+        >
+          <ul className="found">
+            {dependencies.filter((tool) => tool.available).map((tool) => (
+              <li key={tool.name}><span className="dot on" aria-hidden="true" />{tool.name}</li>
             ))}
           </ul>
+          {missing.length > 0 && (
+            <details>
+              <summary>{missing.length} not found</summary>
+              <ul className="plain">
+                {missing.map((tool) => (
+                  <li key={tool.name}>
+                    <span className="dot" aria-hidden="true" />
+                    <span>{tool.name}{tool.install_hint && <small className="line">{tool.install_hint}</small>}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </Card>
       </div>
-
-      {metrics.cleanup_applied + metrics.cleanup_unchanged + metrics.cleanup_fallback > 0 && (
-        <Card title="Transcript cleanup since start">
-          <dl className="facts">
-            <dt>Corrected</dt><dd>{metrics.cleanup_applied}</dd>
-            <dt>Nothing to change</dt><dd>{metrics.cleanup_unchanged}</dd>
-            <dt>Kept the plain transcript</dt><dd>{metrics.cleanup_fallback}</dd>
-            <dt>Last correction</dt><dd>{duration(metrics.cleanup_last_ms)}</dd>
-          </dl>
-        </Card>
-      )}
     </>
+  );
+}
+
+function Workload({ metrics }: { metrics: Metrics }) {
+  const busy = metrics.active_transcriptions;
+  return (
+    <p className={busy ? "workload busy" : "workload"}>
+      <span className="dot on" aria-hidden="true" />
+      {busy ? `Transcribing ${busy} of ${metrics.concurrency_limit}` : "Idle"}
+      {metrics.queue_depth > 0 && ` · ${metrics.queue_depth} waiting`}
+    </p>
   );
 }
 
@@ -96,6 +116,59 @@ function Tile(props: { label: string; value: string; detail: string }) {
       <strong>{props.value}</strong>
       <small>{props.detail}</small>
     </div>
+  );
+}
+
+/** Which model is quickest here, measured on this machine's own recordings. */
+function Models({ metrics, go }: { metrics: Metrics; go: Go }) {
+  const models = byModel(metrics.recent_jobs);
+  const fastest = Math.max(...models.map((model) => model.speed ?? 0));
+  return (
+    <Card title="Speed by model" aside={<button type="button" className="quiet" onClick={() => go("models")}>All models</button>}>
+      {models.length === 0 && <p className="empty">Each model you transcribe with is compared here.</p>}
+      <ul className="bars">
+        {models.map((model) => (
+          <li key={model.engine}>
+            <span className="bar-name">{engineLabel(model.engine)}</span>
+            <strong>{model.speed == null ? "–" : times(model.speed)}</strong>
+            <span className="track" aria-hidden="true">
+              <span style={{ transform: `scaleX(${fastest ? (model.speed ?? 0) / fastest : 0})` }} />
+            </span>
+            <small>{model.count} {model.count === 1 ? "recording" : "recordings"} · usually {duration(model.typical)}</small>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function CleanupCard({ metrics, go }: { metrics: Metrics; go: Go }) {
+  const parts = [
+    { name: "Corrected", value: metrics.cleanup_applied, series: "series-1" },
+    { name: "Nothing to change", value: metrics.cleanup_unchanged, series: "series-3" },
+    { name: "Kept the plain transcript", value: metrics.cleanup_fallback, series: "series-2" },
+  ];
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  return (
+    <Card title="Transcript cleanup" aside={<button type="button" className="quiet" onClick={() => go("cleanup")}>Cleanup settings</button>}>
+      {total === 0 ? (
+        <p className="empty">No transcript has been through cleanup since the gateway started.</p>
+      ) : (
+        <>
+          <div className="stack" aria-hidden="true">
+            {parts.map((part) => part.value > 0 && <span key={part.name} className={part.series} style={{ flexGrow: part.value }} />)}
+          </div>
+          <dl className="legend">
+            {parts.map((part) => (
+              <div key={part.name}>
+                <dt><i className={part.series} aria-hidden="true" />{part.name}</dt>
+                <dd>{part.value} <small>{Math.round((part.value / total) * 100)}%</small></dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -121,75 +194,5 @@ function Setup({ setup, go }: { setup: Status["setup"]; go: Go }) {
         ))}
       </ol>
     </Card>
-  );
-}
-
-const WIDTH = 480;
-const HEIGHT = 120;
-
-/** The gateway samples every few seconds; samples without new work are left out. */
-function Latency({ history }: { history: HistoryPoint[] }) {
-  const [active, setActive] = useState<number | null>(null);
-  const jobs = history.filter(
-    (point, index) =>
-      point.last_latency_ms != null &&
-      (index === 0 || point.successful_transcriptions > history[index - 1]!.successful_transcriptions),
-  );
-  if (jobs.length < 2) return <p className="empty">A line appears here as you transcribe over time.</p>;
-  const highest = Math.max(...jobs.map((job) => job.last_latency_ms!));
-  const x = (index: number) => 6 + (index / (jobs.length - 1)) * (WIDTH - 12);
-  const y = (value: number) => HEIGHT - 6 - (value / highest) * (HEIGHT - 16);
-  const shown = jobs[active ?? jobs.length - 1]!;
-  return (
-    <figure className="chart">
-      <figcaption>
-        <strong>{duration(shown.last_latency_ms)}</strong>
-        <small>{active == null ? "most recent" : `${uptime(shown.uptime_seconds)} after start`}</small>
-      </figcaption>
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        role="img"
-        aria-label={`Transcription latency, ${jobs.length} readings, at most ${duration(highest)}`}
-        onPointerLeave={() => setActive(null)}
-        onPointerMove={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          const ratio = (event.clientX - box.left) / box.width;
-          setActive(Math.min(jobs.length - 1, Math.max(0, Math.round(ratio * (jobs.length - 1)))));
-        }}
-      >
-        <line className="base" x1="0" x2={WIDTH} y1={HEIGHT - 6} y2={HEIGHT - 6} />
-        {active != null && <line className="cross" x1={x(active)} x2={x(active)} y1="0" y2={HEIGHT - 6} />}
-        <polyline points={jobs.map((job, index) => `${x(index)},${y(job.last_latency_ms!)}`).join(" ")} />
-        <circle cx={x(active ?? jobs.length - 1)} cy={y(shown.last_latency_ms!)} r="5" />
-      </svg>
-      <small>{jobs.length} readings · highest {duration(highest)}</small>
-    </figure>
-  );
-}
-
-function Pipeline({ metrics }: { metrics: Metrics }) {
-  const stages = [
-    { name: "Convert audio", value: metrics.normalization_ms ?? 0 },
-    { name: "Load model", value: metrics.model_load_ms ?? 0 },
-    { name: "Recognise speech", value: metrics.inference_ms ?? 0 },
-  ];
-  const total = stages.reduce((sum, stage) => sum + stage.value, 0);
-  if (!total) return <p className="empty">Transcribe something to see the breakdown.</p>;
-  return (
-    <figure className="chart">
-      <div className="stack" aria-hidden="true">
-        {stages.map((stage, index) =>
-          stage.value ? <span key={stage.name} className={`series-${index + 1}`} style={{ flexGrow: stage.value }} title={`${stage.name}: ${duration(stage.value)}`} /> : null,
-        )}
-      </div>
-      <dl className="legend">
-        {stages.map((stage, index) => (
-          <div key={stage.name}>
-            <dt><i className={`series-${index + 1}`} aria-hidden="true" />{stage.name}</dt>
-            <dd>{duration(stage.value)}</dd>
-          </div>
-        ))}
-      </dl>
-    </figure>
   );
 }

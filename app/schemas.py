@@ -214,6 +214,21 @@ class MetricsHistoryPoint(BaseModel):
     failed_transcriptions: int = 0
 
 
+class RecentJob(BaseModel):
+    """Timings of one finished recording. Text-free, in memory only."""
+
+    sequence: int
+    uptime_seconds: int
+    # `live` is a stream: it lasts as long as the speaker, so it has no stages.
+    outcome: Literal["completed", "live", "failed"]
+    total_ms: int
+    normalization_ms: int | None = None
+    model_load_ms: int | None = None
+    inference_ms: int | None = None
+    audio_duration_ms: int | None = None
+    engine: str | None = None
+
+
 class OperationalMetricsStatus(BaseModel):
     uptime_seconds: int
     queue_depth: int
@@ -240,6 +255,9 @@ class OperationalMetricsStatus(BaseModel):
     cleanup_last_ms: int | None = None
     cleanup_reasons: dict[str, int] = {}
     history: list[MetricsHistoryPoint] = []
+    audio_transcribed_ms: int = 0
+    # Oldest first.
+    recent_jobs: list[RecentJob] = []
 
 
 class ReadinessStatus(BaseModel):
