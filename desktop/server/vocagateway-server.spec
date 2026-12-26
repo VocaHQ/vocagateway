@@ -39,7 +39,7 @@ hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
 # one fails the build: skipping it would ship an app that cannot transcribe.
 packages = ["sherpa_onnx", "faster_whisper", "ctranslate2", "moonshine_voice", "ptts", "tldextract", "pysbd"]
 if APPLE_SILICON:
-    packages += ["mlx", "mlx_audio"]
+    packages += ["mlx", "mlx_audio", "zyphra_textnorm"]
 for package in packages:
     if find_spec(package) is None:
         raise SystemExit(f"{package} is not installed; run the build through desktop/server/build.py")

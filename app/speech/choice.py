@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 
 from starlette import status
 
 from app import errors
+from app.speech import alphabets
 from app.speech.catalog import SpeechModel, Voice
 from app.speech.manager import SpeechManager
 
@@ -22,17 +22,24 @@ class Wanted:
     model: str | None = None
 
 
-def choose(manager: SpeechManager, wanted: Wanted) -> tuple[SpeechModel, Voice]:
+@dataclass(frozen=True, slots=True)
+class Choice:
+    model: SpeechModel
+    voice: Voice
+    # None when the model works it out from the text.
+    language: str | None
+
+
+def choose(manager: SpeechManager, wanted: Wanted) -> Choice:
     """The default model if it fits, otherwise another installed one that does."""
     models = _candidates(manager, wanted.model)
-    with_voice = [entry for entry in models if wanted.voice is None or entry.voice(wanted.voice)]
-    if not with_voice:
+    if wanted.voice and not any(model.voice(wanted.voice) for model in models):
         raise unknown_voice(models)
-    for model in with_voice:
-        if _speaks(model, wanted):
-            voice = model.voice(wanted.voice) if wanted.voice else None
-            return model, voice or manager.default_voice(model)
-    codes = {code for entry in with_voice for code in entry.languages}
+    voices = [(model, voice) for model in models for voice in _voices(manager, model, wanted)]
+    for model, voice in voices:
+        if _speaks(model, voice, wanted):
+            return Choice(model, voice, _language(voice, wanted))
+    codes = {code for entry in voices for code in _languages(*entry)}
     known = ", ".join(sorted(codes))
     raise refused("language_unsupported", f"The installed voices for this request speak {known}.")
 
@@ -54,13 +61,27 @@ def _candidates(manager: SpeechManager, named: str | None) -> list[SpeechModel]:
     return manager.installed()
 
 
-def _speaks(model: SpeechModel, wanted: Wanted) -> bool:
-    if wanted.language and wanted.language not in model.languages:
+def _voices(manager: SpeechManager, model: SpeechModel, wanted: Wanted) -> list[Voice]:
+    """The voices of *model* that may speak, the preferred one first."""
+    if wanted.voice:
+        named = model.voice(wanted.voice)
+        return [named] if named else []
+    default = manager.default_voice(model)
+    return [default, *(voice for voice in model.voices if voice != default)]
+
+
+def _languages(model: SpeechModel, voice: Voice) -> tuple[str, ...]:
+    return voice.languages or model.languages
+
+
+def _speaks(model: SpeechModel, voice: Voice, wanted: Wanted) -> bool:
+    spoken = _languages(model, voice)
+    if wanted.language and wanted.language not in spoken:
         return False
-    return not model.latin_only or _mostly_latin(wanted.text)
+    # Hindi, for one, is also written in Latin letters. Someone who says so means it.
+    readable = (*spoken, "en") if wanted.language else spoken
+    return alphabets.language_for(wanted.text, readable) is not None
 
 
-def _mostly_latin(text: str) -> bool:
-    letters = [character for character in text if character.isalpha()]
-    latin = [letter for letter in letters if unicodedata.name(letter, "").startswith("LATIN")]
-    return len(latin) * 2 >= len(letters)
+def _language(voice: Voice, wanted: Wanted) -> str | None:
+    return wanted.language or alphabets.language_for(wanted.text, voice.languages)

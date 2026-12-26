@@ -59,6 +59,9 @@ class SpeechEngine(Protocol):
         self, text: str, voice: Voice, language: str | None, cancelled: threading.Event
     ) -> Speech: ...
 
+    def close(self) -> None:
+        """Give back the memory the model holds."""
+
 
 class SherpaSpeechEngine:
     """Blocking calls, meant for a worker thread."""
@@ -108,6 +111,9 @@ class SherpaSpeechEngine:
         if not samples and not cancelled.is_set():
             raise SpeechProcessError("The voice model returned no audio.")
         return Speech(samples, int(audio.sample_rate))
+
+    def close(self) -> None:
+        self._runtime = None
 
 
 class _Progress:

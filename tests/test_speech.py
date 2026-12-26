@@ -25,13 +25,15 @@ from app.main import create_app
 from app.model_manager import DownloadCancelled, _DownloadHandle
 from app.runtime_config import RuntimeConfig
 from app.speech import manager as speech_manager
-from app.speech.catalog import MARKER_FILE, PHONON, SUPERTONIC, SpeechModel, Voice
+from app.speech.alphabets import language_for
+from app.speech.catalog import MARKER_FILE, PHONON, SUPERTONIC, ZONOS, SpeechModel, Voice
 from app.speech.encoding import FORMATS, encode
 from app.speech.engine import Speech
 from app.speech.manager import IDLE_SECONDS, SpeechManager, SpeechRequest
 from app.speech.phonon import PhononSpeechEngine
 from app.speech.pieces import split
 from app.speech.runtimes import runtime_problem
+from app.speech.zonos import ZonosSpeechEngine
 
 SPEECH_PATH = "/v1/audio/speech"
 VOICES_PATH = "/v1/audio/voices"
@@ -54,9 +56,13 @@ class FakeSpeechEngine:
         self.started = threading.Event()
         self.running = 0
         self.most_at_once = 0
+        self.closed = 0
 
     def load(self) -> None:
         """Nothing to load."""
+
+    def close(self) -> None:
+        self.closed += 1
 
     def speak(
         self, text: str, voice: Voice, language: str | None, cancelled: threading.Event
@@ -243,7 +249,7 @@ async def test_voices_and_capabilities_describe_the_model(
     speech_client: httpx.AsyncClient, manager: SpeechManager
 ) -> None:
     listed = (await speech_client.get(VOICES_PATH)).json()
-    assert listed["voices"][0] == {"id": "F1", "name": "Female 1"}
+    assert listed["voices"][0] == {"id": "F1", "name": "Female 1", "languages": []}
     assert len(listed["voices"]) == len({voice.speaker for voice in SUPERTONIC.voices})
     assert "hi" in listed["languages"]
     capabilities = await speech_client.get("/v1/capabilities")
@@ -304,7 +310,9 @@ async def test_a_full_line_turns_requests_away(
     assert not voice_engine.calls
 
 
-async def test_the_model_is_unloaded_when_idle(manager: SpeechManager) -> None:
+async def test_the_model_is_unloaded_when_idle(
+    manager: SpeechManager, voice_engine: FakeSpeechEngine
+) -> None:
     await spoken(manager, request())
     assert manager.loaded
     assert not manager.offload_if_idle()
@@ -314,6 +322,7 @@ async def test_the_model_is_unloaded_when_idle(manager: SpeechManager) -> None:
     manager._in_line = 0
     assert manager.offload_if_idle(now=later)
     assert not manager.loaded
+    assert voice_engine.closed == 1
 
 
 async def test_a_voice_model_can_be_removed(
@@ -671,3 +680,107 @@ async def test_every_file_of_a_model_is_checked(
     # A branch name in a link would let the file change under its digest.
     assert all("/resolve/main/" not in url for url, _sha in asked.values())
     assert {len(sha) for _url, sha in asked.values()} == {64}
+
+
+@pytest.mark.parametrize(
+    ("asked", "expected"),
+    [
+        ({"input": "Hello"}, ("Savannah", "en")),
+        # The default voice speaks no Hindi, so one that does takes over.
+        ({"input": HINDI}, ("Ananya", "hi")),
+        ({"input": "Bonjour", "language": "fr"}, ("Gaspard", "fr")),
+        ({"input": "Hello", "voice": "arjun"}, ("Arjun", "en")),
+        ({"input": "Namaste, kaise ho?", "voice": "Arjun", "language": "hi"}, ("Arjun", "hi")),
+        ({"input": "Bonjour", "voice": "Gaspard"}, ("Gaspard", "fr")),
+        ({"input": "2026", "voice": "Meilin"}, ("Meilin", "zh")),
+    ],
+)
+async def test_a_voice_speaks_only_its_own_languages(
+    speech_client: httpx.AsyncClient,
+    manager: SpeechManager,
+    voice_engine: FakeSpeechEngine,
+    asked: dict[str, str],
+    expected: tuple[str, str],
+) -> None:
+    install(manager, ZONOS)
+    response = await speech_client.post(SPEECH_PATH, json={**asked, "model": ZONOS.id})
+    assert response.status_code == httpx.codes.OK
+    assert [call[1:] for call in voice_engine.calls] == [expected]
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [{"input": HINDI, "voice": "Jett"}, {"input": "Hello", "voice": "Jett", "language": "hi"}],
+)
+async def test_a_voice_is_not_given_a_language_it_lacks(
+    speech_client: httpx.AsyncClient, manager: SpeechManager, asked: dict[str, str]
+) -> None:
+    install(manager, ZONOS)
+    response = await speech_client.post(SPEECH_PATH, json=asked)
+    assert response.json()["error"]["code"] == "language_unsupported"
+
+
+@pytest.mark.parametrize(
+    ("text", "languages", "expected"),
+    [
+        ("Hello", ("hi", "en"), "en"),
+        ("OpenAI की बैठक तीन बजे है", ("en", "hi"), "hi"),
+        ("会議は三時に始まります", ("zh", "ja"), "ja"),
+        ("会议三点开始", ("ko", "zh"), "zh"),
+        ("회의", ("en",), None),
+        ("สวัสดี", ("en", "hi"), None),
+        ("14:35", ("te",), "te"),
+    ],
+)
+def test_the_alphabet_tells_which_languages_are_possible(
+    text: str, languages: tuple[str, ...], expected: str | None
+) -> None:
+    assert language_for(text, languages) == expected
+
+
+async def test_only_one_model_is_kept_in_memory(
+    manager: SpeechManager, voice_engine: FakeSpeechEngine
+) -> None:
+    install(manager, PHONON)
+    await spoken(manager, request())
+    await spoken(manager, SpeechRequest(PHONON, "Hello", PHONON.voices[0], None, "wav", 1))
+    assert voice_engine.closed == 1
+
+
+@pytest.mark.parametrize("here", [True, False])
+async def test_a_mac_only_model_is_hidden_elsewhere(
+    speech_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, here: bool
+) -> None:
+    monkeypatch.setattr("app.system.engine_runs_here", lambda _engine: here)
+    entries = (await speech_client.get(MODELS_PATH)).json()
+    assert (ZONOS.id in {entry["id"] for entry in entries}) is here
+    assert ("Apple silicon" in str(runtime_problem(ZONOS))) is not here
+
+
+class FakeZonos:
+    sample_rate = 44_100
+
+    def __init__(self) -> None:
+        self.asked: list[dict[str, Any]] = []
+
+    def generate(self, text: str, **options: Any) -> list[str]:
+        self.asked.append({"text": text, **options})
+        return ["one", "two"]
+
+
+def test_zonos_is_given_numbers_as_words(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    normalizer = SimpleNamespace(normalize=lambda text, language: f"{language}: {text}")
+    fake = SimpleNamespace(Normalizer=lambda: normalizer)
+    monkeypatch.setitem(sys.modules, "zyphra_textnorm", fake)
+    monkeypatch.setattr("app.speech.zonos._pcm", lambda _part: b"\x01\x00")
+    engine = ZonosSpeechEngine(tmp_path, ZONOS)
+    engine._runtime = FakeZonos()
+    ananya = ZONOS.voice("Ananya")
+    assert ananya is not None
+    assert engine.speak("7", ananya, None, threading.Event()).samples == b"\x01\x00" * 2
+    engine.speak("7", ananya, "en", threading.Event())
+    asked = engine._runtime.asked
+    assert [entry["text"] for entry in asked] == ["hi: 7", "en: 7"]
+    assert (asked[0]["voice"], asked[0]["lang_code"]) == ("ananya", "hi")
+    # A run that never stops itself has to end.
+    assert asked[0]["max_tokens"] < 200

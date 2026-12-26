@@ -58,6 +58,9 @@ class PhononSpeechEngine:
             raise SpeechProcessError("The voice model returned no audio.")
         return Speech(samples, int(self._runtime.sample_rate))
 
+    def close(self) -> None:
+        self._runtime = None
+
 
 def _pcm(samples: Any) -> bytes:
     encoded: bytes = (samples.clip(-1, 1) * _PCM_SCALE).astype("<i2").tobytes()

@@ -9,17 +9,16 @@ from starlette import status
 
 from app import errors, model_manager
 from app.context import require_token
-from app.routes.speech import SpeechDependency, list_voices
+from app.routes.speech import SpeechDependency, list_voices, voice_entries
 from app.schemas import (
     DefaultVoiceRequest,
     SpeechModelEntry,
-    SpeechVoice,
     SpeechVoicesResponse,
 )
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, speech_model
 from app.speech.choice import unknown_voice
 from app.speech.manager import SpeechManager
-from app.speech.runtimes import runtime_problem
+from app.speech.runtimes import made_for_this_machine, runtime_problem
 
 router = APIRouter(dependencies=[Depends(require_token)])
 # The archive and the files unpacked from it exist side by side for a moment.
@@ -28,7 +27,7 @@ DISK_HEADROOM = 2.5
 
 @router.get("/v1/admin/speech/models", response_model=list[SpeechModelEntry])
 async def speech_models(manager: SpeechDependency) -> list[SpeechModelEntry]:
-    return [_entry(manager, model) for model in SPEECH_CATALOG]
+    return [_entry(manager, model) for model in SPEECH_CATALOG if made_for_this_machine(model)]
 
 
 @router.post("/v1/admin/speech/models/{model_id}/download", response_model=SpeechModelEntry)
@@ -118,7 +117,7 @@ def _entry(manager: SpeechManager, model: SpeechModel) -> SpeechModelEntry:
         description=model.description,
         size_bytes=model.size_bytes,
         languages=list(model.languages),
-        voices=[SpeechVoice(id=voice.id, name=voice.label) for voice in model.voices],
+        voices=voice_entries(model),
         license_name=model.license_name,
         license_url=model.license_url,
         license_notice=model.license_notice,

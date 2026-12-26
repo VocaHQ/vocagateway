@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.catalog import ENGINE_SHERPA_ONNX, CatalogModel
+from app.catalog import ENGINE_MLX_AUDIO, ENGINE_SHERPA_ONNX, CatalogModel
 from app.speech.phonon_voices import PHONON_VOICES
+from app.speech.zonos_voices import ZONOS_VOICES
 
 ENGINE_PHONON = "phonon"
 
@@ -19,6 +20,8 @@ class Voice:
     label: str
     # Position in the model's voice file, for a model that numbers its voices.
     speaker: int = 0
+    # For a voice that speaks only some of its model's languages, its own first.
+    languages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,8 +52,6 @@ class SpeechModel:
     required_files: tuple[str, ...] = ()
     # … or file by file.
     files: tuple[PinnedFile, ...] = ()
-    # Reads other alphabets aloud as nonsense instead of failing.
-    latin_only: bool = False
 
     def voice(self, voice_id: str) -> Voice | None:
         wanted = voice_id.lower()
@@ -166,10 +167,72 @@ PHONON = SpeechModel(
             for voice in PHONON_VOICES
         ),
     ),
-    latin_only=True,
+)
+
+_ZONOS_MODEL = (
+    f"{_HUGGING_FACE}/mlx-community/ZONOS3-Mini/resolve/c3b1320037be83fdbe57586bd6678573de1789f4"
+)
+ZONOS_BYTES = 1_362_964_120
+ZONOS = SpeechModel(
+    id="speech:zonos3-mini",
+    key="zonos3-mini",
+    label="ZONOS3-Mini",
+    description="Expressive voices in ten languages, including Hindi and Telugu. Uses the GPU.",
+    size_bytes=ZONOS_BYTES,
+    voices=tuple(
+        Voice(voice.name, voice.label, languages=voice.languages) for voice in ZONOS_VOICES
+    ),
+    languages=("de", "en", "es", "fr", "hi", "it", "ko", "pt", "te", "zh"),
+    minimum_ram_gb=8,
+    license_name="Apache 2.0",
+    license_url="https://www.apache.org/licenses/LICENSE-2.0",
+    license_notice="Commercial use is allowed.",
+    source_url=f"{_HUGGING_FACE}/Zyphra/ZONOS3-Mini",
+    engine=ENGINE_MLX_AUDIO,
+    # Without the speaker encoder, which only copying someone's voice needs.
+    files=(
+        PinnedFile(
+            "config.json",
+            f"{_ZONOS_MODEL}/config.json",
+            "d8df208560722933c0cabf0c41ef6a9dd8e230217d7fc65498a51ecf92a1632f",
+        ),
+        PinnedFile(
+            "tokenizer.json",
+            f"{_ZONOS_MODEL}/tokenizer.json",
+            "90322f910600027dee7fe63d400d1d9dc1035c167d560aadf0871e3661d08bf3",
+        ),
+        PinnedFile(
+            "voices.json",
+            f"{_ZONOS_MODEL}/voices.json",
+            "ae62e3034f50e45f7e28cd74c485bf16bc4fcb87aff7d2ce219b36fecdee50f4",
+        ),
+        PinnedFile(
+            "model.safetensors",
+            f"{_ZONOS_MODEL}/model.safetensors",
+            "43c056e279153165c91ba691f030d2034bcbb23a760039e6f121fe409245ec66",
+        ),
+        PinnedFile(
+            "codec/config.json",
+            f"{_ZONOS_MODEL}/codec/config.json",
+            "db61914017434dbeedd2e6d5dc7e5c7920f47de95ef545848bdbec09b7d144fa",
+        ),
+        PinnedFile(
+            "codec/model.safetensors",
+            f"{_ZONOS_MODEL}/codec/model.safetensors",
+            "1848f4160413d75f7e01bf2919bf23671f97fc0d2fb397c575a0a1ce18a2e9b6",
+        ),
+        *(
+            PinnedFile(
+                f"voices/{voice.file_name}",
+                f"{_ZONOS_MODEL}/voices/{voice.file_name}",
+                voice.sha256,
+            )
+            for voice in ZONOS_VOICES
+        ),
+    ),
 )
 # The first installed one is the default until someone chooses.
-SPEECH_CATALOG: tuple[SpeechModel, ...] = (SUPERTONIC, PHONON)
+SPEECH_CATALOG: tuple[SpeechModel, ...] = (SUPERTONIC, PHONON, ZONOS)
 
 
 def speech_model(model_id: str) -> SpeechModel | None:

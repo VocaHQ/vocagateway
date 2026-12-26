@@ -1,8 +1,8 @@
 # Text to speech: design
 
-**Status: steps 1 to 4 are built, and Phonon 31M was added as a second model. See
-[api.md](api.md#text-to-speech) for how to use them.** This is the design they came from. It covers hosting text-to-speech
-models on the gateway and using them with an API key ([#33](https://github.com/VocaHQ/vocagateway/issues/33)
+**Status: steps 1 to 4 are built, and Phonon 31M and ZONOS3-Mini were
+added. See [api.md](api.md#text-to-speech) for how to use them.** This is the design
+they came from. It covers hosting text-to-speech models on the gateway and using them with an API key ([#33](https://github.com/VocaHQ/vocagateway/issues/33)
 asked for one such model).
 
 ## What people get

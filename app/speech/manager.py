@@ -160,6 +160,8 @@ class SpeechManager:
         return True
 
     def unload(self) -> None:
+        if self._engine is not None:
+            self._engine.close()
         self._engine = None
         self._engine_model = None
 
@@ -211,6 +213,8 @@ class SpeechManager:
         if path is None:
             raise errors.SpeechProcessError("The voice model was removed.")
         if self._engine is None or self._engine_model != model.id:
+            # Before loading the next one: two at once may not fit in memory.
+            self.unload()
             self._engine = self._engine_factory(path, model)
             self._engine_model = model.id
         return self._engine
