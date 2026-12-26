@@ -6,11 +6,12 @@ goes to the machine running the gateway and nowhere else.
 
 ## 1. Create an API key
 
-Open the WebUI, go to **API**, name what will use the key, and copy it. It is
-shown once: the gateway stores only a SHA-256 digest.
+Open the WebUI, go to **API**, name what will use the key, choose what it may do,
+and copy it. It is shown once: the gateway stores only a SHA-256 digest.
 
-An API key can transcribe and read `/v1/capabilities`. Everything else answers
-`403 api_key_not_allowed`. The gateway token and device tokens also work here,
+A key has the permissions `transcribe`, `speak` or both, and can always read
+`/v1/capabilities`. Keys made before permissions existed only transcribe.
+Everything else answers `403 api_key_not_allowed`. The gateway token and device tokens also work here,
 but they have full control of the gateway, so do not give them to other software.
 
 To create a key without the WebUI, use the gateway token:
@@ -19,7 +20,7 @@ To create a key without the WebUI, use the gateway token:
 curl http://127.0.0.1:8765/v1/admin/tokens \
   -H "Authorization: Bearer $VOCAGATEWAY_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"label": "Meeting notes script", "kind": "api"}'
+  -d '{"label": "Meeting notes script", "kind": "api", "permissions": ["transcribe", "speak"]}'
 ```
 
 The key is `token` in the answer. `GET /v1/admin/tokens` lists keys without their
@@ -139,7 +140,7 @@ cannot be combined with these formats.
 | --- | --- | --- |
 | 400 | `unsupported_response_format`, `unsupported_timestamp_granularity`, `cleanup_not_supported`, `streaming_not_supported` | Change the request |
 | 401 | `unauthorized` | The key is missing, wrong or revoked |
-| 403 | `api_key_not_allowed` | API keys only transcribe |
+| 403 | `api_key_not_allowed` | The key lacks the permission for this |
 | 411 | `length_required` | Send `Content-Length`; chunked uploads are refused |
 | 413 | `audio_too_large` | Send a smaller file, or compress it |
 | 415 | `unsupported_audio_type` | Convert it to a supported type |

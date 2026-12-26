@@ -31,7 +31,7 @@ async def list_admin_tokens(
 async def create_admin_token(
     body: DeviceTokenCreateRequest, ctx: GatewayContextDependency
 ) -> DeviceTokenCreateResponse:
-    record, plaintext = ctx.token_store.create(body.label, body.kind)
+    record, plaintext = ctx.token_store.create(body.label, body.kind, body.permissions)
     return _created(record, plaintext)
 
 

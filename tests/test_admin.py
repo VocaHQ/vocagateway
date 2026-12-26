@@ -184,6 +184,7 @@ async def test_tokens_list_starts_with_only_the_b_aa(
             "created_at": None,
             "revocable": False,
             "kind": "device",
+            "permissions": [],
         }
     ]
 

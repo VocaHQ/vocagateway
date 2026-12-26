@@ -10,6 +10,9 @@ import { Card, Chip, copyText, Dialog, Field, PageHead, useAction } from "./ui.t
 
 const DOCS = "https://github.com/VocaHQ/vocagateway/blob/main/docs/api.md";
 
+// What a key may be allowed to do.
+const PERMISSIONS: Record<string, string> = { transcribe: "Transcribe", speak: "Speak" };
+
 export function Api({ go }: { go: Go }) {
   return (
     <>
@@ -30,7 +33,7 @@ function Keys() {
   const keys = data?.filter((token) => token.kind === "api");
   return (
     <Card title="API keys">
-      <p>A key can only transcribe. It cannot change settings, models or other keys. Give each app its own.</p>
+      <p>A key does only what you allow here. It cannot change settings, models or other keys. Give each app its own.</p>
       {error && <p className="notice failed">{error}</p>}
       {keys && keys.length > 0 && (
         <ul className="plain">
@@ -38,7 +41,10 @@ function Keys() {
             <li key={key.id}>
               <span>
                 {key.label}
-                {key.created_at && <small className="line">Created {new Date(key.created_at).toLocaleDateString()}</small>}
+                <small className="line">
+                  {key.permissions.map((name) => PERMISSIONS[name] ?? name).join(", ") || "No permissions"}
+                  {key.created_at && ` · Created ${new Date(key.created_at).toLocaleDateString()}`}
+                </small>
               </span>
               <span className="row">
                 <button type="button" className="quiet" disabled={busy} onClick={async () => {
@@ -55,12 +61,19 @@ function Keys() {
       )}
       <form className="inline-form" action={(form) => run(async () => {
         const label = String(form.get("label")).trim();
-        setCreated(await api("/v1/admin/tokens", "POST", { label, kind: "api" }));
+        const permissions = form.getAll("permission");
+        if (!permissions.length) throw new Error("Choose what this key may do.");
+        setCreated(await api("/v1/admin/tokens", "POST", { label, kind: "api", permissions }));
         await reload();
       })}>
         <Field label="What will use this key?">
           <input name="label" required maxLength={100} placeholder="Meeting notes script" />
         </Field>
+        {Object.entries(PERMISSIONS).map(([name, label]) => (
+          <label key={name} className="check">
+            <input type="checkbox" name="permission" value={name} defaultChecked={name === "transcribe"} /> {label}
+          </label>
+        ))}
         <button className="primary" disabled={busy}>Create key</button>
       </form>
       {created && (
@@ -111,7 +124,7 @@ function Reference() {
       <p>Errors are <code>{'{"error": {"code": "…", "message": "…"}}'}</code>:</p>
       <dl className="facts">
         <dt>401</dt><dd>The key is missing, wrong or revoked.</dd>
-        <dt>403</dt><dd>An API key was used for something other than transcribing.</dd>
+        <dt>403</dt><dd>The API key is not allowed to do this.</dd>
         <dt>413</dt><dd>The file is too large.</dd>
         <dt>415</dt><dd>The file type is not supported.</dd>
         <dt>422</dt><dd>The recording is empty, silent, too long or unreadable, or the model cannot do what was asked.</dd>

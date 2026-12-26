@@ -19,7 +19,7 @@ from app import (
     storage,
 )
 from app.cleanup.manager import CleanupManager
-from app.tokens import API_KIND, DEVICE_KIND, TokenStore
+from app.tokens import FULL_ACCESS, MANAGE, SPEAK, TRANSCRIBE, TokenStore
 
 VERSION = "0.2.0"
 TOKEN_FILE_HINT = "~/.config/vocagateway/token"
@@ -65,21 +65,38 @@ class GatewayContext:
     # so a context can be assembled without one in a narrow test.
     cleanup: CleanupManager | None = None
 
-    def access(self, supplied: str) -> str | None:
-        """The kind of access *supplied* grants, or None when it is not a token."""
+    def permissions(self, supplied: str) -> frozenset[str] | None:
+        """What *supplied* may do, or None when it is not a token of this gateway."""
         # Compared as bytes because `hmac.compare_digest` raises TypeError on
         # `str` arguments holding non-ASCII characters.
         if hmac.compare_digest(supplied.encode("utf-8"), self.settings.token.encode("utf-8")):
-            return DEVICE_KIND
+            return FULL_ACCESS
         token = self.token_store.find(supplied)
-        return None if token is None else token.kind
+        return None if token is None else token.permissions
 
-    def token_is_valid(self, authorization: str | None) -> bool:
-        """Whether the header may transcribe. An API key passes, so this never guards more."""
-        scheme, credentials = security.utils.get_authorization_scheme_param(authorization)
-        if scheme.lower() != "bearer" or not credentials:
-            return False
-        return self.access(credentials) is not None
+    def authorize(self, supplied: str, permission: str | None) -> None:
+        """Refuse a token that is unknown, or that lacks *permission*."""
+        granted = self.permissions(supplied)
+        if granted is None:
+            raise errors.APIProblem(
+                status.HTTP_401_UNAUTHORIZED,
+                "unauthorized",
+                "A valid bearer token is required.",
+            )
+        if permission is not None and permission not in granted:
+            raise errors.APIProblem(
+                status.HTTP_403_FORBIDDEN,
+                "api_key_not_allowed",
+                "An API key cannot manage the gateway. Use the gateway token for this."
+                if permission == MANAGE
+                else f"This API key does not have the {permission} permission.",
+            )
+
+
+def bearer_credentials(authorization: str | None) -> str:
+    """The token in an Authorization header, or an empty string."""
+    scheme, credentials = security.utils.get_authorization_scheme_param(authorization)
+    return credentials if scheme.lower() == "bearer" else ""
 
 
 def get_context(request: Request) -> GatewayContext:
@@ -94,28 +111,28 @@ TokenCredentialsDependency = Annotated[
 
 
 def require_any_token(
-    ctx: GatewayContextDependency,
-    credentials: TokenCredentialsDependency,
-) -> str:
-    """Accept API keys too. Only for routes that transcribe or describe doing so."""
-    # credentials is None when the header is absent, empty, or carries a
-    # non-bearer scheme; all three are the same 401 as a wrong token.
-    presented_token = "" if credentials is None else credentials.credentials
-    access = ctx.access(presented_token)
-    if access is None:
-        raise errors.APIProblem(
-            status.HTTP_401_UNAUTHORIZED,
-            "unauthorized",
-            "A valid bearer token is required.",
-        )
-    return access
+    ctx: GatewayContextDependency, credentials: TokenCredentialsDependency
+) -> None:
+    """Accept every API key. Only for routes that say what the gateway can do."""
+    ctx.authorize(_presented(credentials), None)
 
 
-def require_token(access: Annotated[str, Depends(require_any_token)]) -> None:
-    """The default for every route: full access, which an API key does not have."""
-    if access == API_KIND:
-        raise errors.APIProblem(
-            status.HTTP_403_FORBIDDEN,
-            "api_key_not_allowed",
-            "An API key can only transcribe. Use the gateway token for this.",
-        )
+def require_transcribe(
+    ctx: GatewayContextDependency, credentials: TokenCredentialsDependency
+) -> None:
+    ctx.authorize(_presented(credentials), TRANSCRIBE)
+
+
+def require_speak(ctx: GatewayContextDependency, credentials: TokenCredentialsDependency) -> None:
+    ctx.authorize(_presented(credentials), SPEAK)
+
+
+def require_token(ctx: GatewayContextDependency, credentials: TokenCredentialsDependency) -> None:
+    """The default for every route: full access, which no API key has."""
+    ctx.authorize(_presented(credentials), MANAGE)
+
+
+def _presented(credentials: security.HTTPAuthorizationCredentials | None) -> str:
+    # None when the header is absent, empty, or carries a non-bearer scheme; all
+    # three are the same 401 as a wrong token.
+    return "" if credentials is None else credentials.credentials

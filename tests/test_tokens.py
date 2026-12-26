@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.tokens import API_KEY_PREFIX, API_KIND, DEVICE_KIND, TokenStore
 
 DEVICE_TOKENS_FILE_NAME = "device_tokens.json"
@@ -97,3 +99,24 @@ def test_only_a_missing_kind_means_a_device(tmp_path: Path) -> None:
     entry.pop("kind")
     path.write_text(json.dumps([entry, {**entry, "kind": "admin"}]), encoding="utf-8")
     assert [token.kind for token in TokenStore(path).all()] == [DEVICE_KIND, API_KIND]
+
+
+@pytest.mark.parametrize(
+    ("saved", "expected"),
+    [
+        ({}, {"transcribe"}),
+        ({"permissions": ["speak", "manage", "future"]}, {"speak"}),
+        ({"permissions": "speak"}, set()),
+    ],
+)
+def test_a_saved_key_never_gains_permissions(
+    tmp_path: Path, saved: dict[str, object], expected: set[str]
+) -> None:
+    path = tmp_path / "tokens.json"
+    _, secret = TokenStore(path).create("Script", "api")
+    entry = json.loads(path.read_text())[0]
+    entry.pop("permissions")
+    path.write_text(json.dumps([entry | saved]))
+    found = TokenStore(path).find(secret)
+    assert found is not None
+    assert found.permissions == expected
