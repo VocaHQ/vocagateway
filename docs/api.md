@@ -134,10 +134,15 @@ cannot be combined with these formats.
 ## Text to speech
 
 First download a voice model on the WebUI's **Voices** page, where you can also
-listen to the voices and choose the default one. Supertonic 3 is 129 MB, with 10
-voices and 31 languages. Its [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)
-allows commercial use but forbids some uses, so read it first. Without the WebUI,
-use the gateway token:
+listen to the voices and choose the default one. You can install both:
+
+| Model | Download | Voices | Languages | Licence |
+| --- | --- | --- | --- | --- |
+| Supertonic 3 | 129 MB | 10 | 31, including Hindi | [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE): commercial use is allowed, some uses are forbidden |
+| Phonon 31M | 69 MB | 16, American and British | English | [Apache 2.0](https://huggingface.co/gradium/phonon-31m-en/blob/main/LICENSE) |
+
+Phonon starts speaking sooner. On an x86 processor it needs AVX2, which most have
+had since about 2015. Without the WebUI, use the gateway token:
 
 ```sh
 curl -X POST http://127.0.0.1:8765/v1/admin/speech/models/speech:supertonic-3/download \
@@ -167,7 +172,7 @@ client = OpenAI(
     api_key=os.environ["VOCAGATEWAY_API_KEY"],
 )
 with client.audio.speech.with_streaming_response.create(
-    model="tts-1",  # required by the library, ignored by the gateway
+    model="tts-1",  # required by the library; the gateway chooses
     voice="F1",
     input="Your meeting starts at 3.",
 ) as response:
@@ -197,11 +202,16 @@ await writeFile("speech.mp3", response.body);
 | Field | Meaning |
 | --- | --- |
 | `input` | Required. Up to 4,096 characters |
-| `voice` | `F1` to `F5` or `M1` to `M5`. Omitted, or an OpenAI name such as `alloy`: the default voice |
+| `voice` | An `id` from `GET /v1/audio/voices`, such as `F1` or `Harper`. Omitted, or an OpenAI name such as `alloy`: the default voice |
 | `language` | A code such as `en` or `hi`. Omitted or `auto`: the model works from the text |
 | `response_format` | `mp3` (default), `opus`, `aac`, `flac`, `wav`, or `pcm` (24 kHz, 16-bit, mono, no header) |
 | `speed` | 0.25 to 4. Default 1. Above 2 it is hard to understand |
-| `model` | Accepted and ignored |
+| `model` | `speech:supertonic-3` or `speech:phonon-31m-en`. Omitted, or any other name such as `tts-1`: the gateway chooses |
+
+The gateway chooses the default model, unless only another installed one has the
+voice you asked for or can speak the language. Hindi text goes to Supertonic even
+when Phonon is the default. A voice or model you name is never replaced: if it
+cannot speak the text, the answer is `422 language_unsupported`.
 
 The audio is sent while it is still being spoken, so a player that streams can
 start after the first sentence. `wav` is the exception: it is sent whole, because
@@ -218,7 +228,9 @@ curl -N http://127.0.0.1:8765/v1/audio/speech \
 If the model fails part way, the connection closes before the answer is complete,
 so treat an interrupted download as an error.
 
-`GET /v1/audio/voices` lists the voices, languages and formats. One request is
+`GET /v1/audio/voices` lists the voices, languages and formats of the default model,
+and the ids of all installed `models`. Add `?model=speech:phonon-31m-en` for another
+one. One request is
 spoken at a time and the rest wait. Text and audio are not stored or logged.
 
 ## Errors
@@ -237,6 +249,7 @@ spoken at a time and the rest wait. Text and audio are not stored or logged.
 | 415 | `unsupported_audio_type` | Convert it to a supported type |
 | 422 | `audio_empty`, `silent_audio`, `invalid_audio`, `invalid_language`, `language_unsupported`, `timestamps_unavailable` | Retrying will not help |
 | 422 | `text_empty`, `text_too_long`, `invalid_voice`, `language_unsupported`, `unsupported_response_format`, `streaming_not_supported` | Speech: change the request |
+| 404 | `unknown_model` | Speech: that voice model is not installed |
 | 502 | `transcription_failed`, `speech_failed` | The engine failed; try again |
 | 503 | `engine_unavailable`, `engine_overloaded` | No model is ready, or the queue is full. Wait and retry |
 | 503 | `speech_unavailable` | No voice model is installed |

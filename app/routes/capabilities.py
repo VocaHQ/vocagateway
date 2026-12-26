@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends
 from app.cleanup.base import RESOLVED_MODES
 from app.context import VERSION, GatewayContextDependency, require_any_token
 from app.schemas import CapabilitiesResponse, CleanupCapability, SpeechCapability
-from app.speech.engine import runtime_available
 from app.text_styles import SUPPORTED_WRITING_STYLES
 
 router = APIRouter(dependencies=[Depends(require_any_token)])
@@ -44,7 +43,7 @@ def _streaming_supported(ctx: GatewayContextDependency) -> bool:
 
 def _speech_capability(ctx: GatewayContextDependency) -> SpeechCapability:
     model = ctx.speech.model()
-    if model is None or not runtime_available():
+    if model is None:
         return SpeechCapability(supported=False)
     return SpeechCapability(supported=True, model_id=model.id, languages=list(model.languages))
 

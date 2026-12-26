@@ -44,7 +44,7 @@ GRACEFUL_SHUTDOWN_SECONDS = 5
 # anyway. The shell waits slightly longer before it kills the process itself.
 FORCED_EXIT_SECONDS = 9
 HOMEBREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
-ENGINE_MODULES = ("sherpa_onnx", "faster_whisper", "moonshine_voice")
+ENGINE_MODULES = ("sherpa_onnx", "faster_whisper", "moonshine_voice", "ptts")
 APPLE_ENGINE_MODULES = ("mlx.core", "mlx_audio.stt")
 
 

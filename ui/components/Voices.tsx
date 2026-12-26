@@ -24,18 +24,19 @@ export function Voices({ go }: { go: Go }) {
   const active = data?.some((model) => model.state === "downloading") ?? false;
   useEffect(() => setDownloading(active), [active]);
   if (!data) return <Loading error={error} />;
-  const ready = data.find((model) => model.state === "installed" && model.runtime_available);
+  const ready = data.filter((model) => model.state === "installed" && model.runtime_available);
   return (
     <>
       <PageHead title="Voices">Turn text into speech on this machine.</PageHead>
-      {ready && <Listen key={ready.id} go={go} />}
+      {ready.length > 0 && <Listen key={ready.map((model) => model.id).join()} models={ready} reloadModels={reload} go={go} />}
       {data.map((model) => <VoiceModelCard key={model.id} model={model} reload={reload} />)}
     </>
   );
 }
 
-function Listen({ go }: { go: Go }) {
-  const { data, error, reload } = useApi<VoiceList>("/v1/audio/voices");
+function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadModels: () => Promise<void>; go: Go }) {
+  const [model, setModel] = useState(() => models.find((entry) => entry.default)?.id ?? "");
+  const { data, error, reload } = useApi<VoiceList>(`/v1/audio/voices?model=${encodeURIComponent(model)}`);
   const { busy, run } = useAction();
   const [text, setText] = useState(SAMPLE);
   const [chosen, setChosen] = useState("");
@@ -44,11 +45,12 @@ function Listen({ go }: { go: Go }) {
   const [playing, setPlaying] = useState(false);
   const stop = useRef<() => void>(() => {});
   useEffect(() => () => stop.current(), []);
-  if (!data) return <Loading error={error} />;
+  if (data?.model !== model) return <Loading error={error} />;
 
+  const isDefault = models.some((entry) => entry.id === model && entry.default);
   const voice = chosen || data.default_voice;
   const name = data.voices.find((entry) => entry.id === voice)?.name ?? voice;
-  const wanted = { input: text, voice, language };
+  const wanted = { model, input: text, voice, language };
   const listen = () =>
     run(async () => {
       // Made before anything is awaited: Safari allows sound only straight after a click.
@@ -86,24 +88,39 @@ function Listen({ go }: { go: Go }) {
         <textarea rows={4} maxLength={4096} value={text} onChange={(event) => setText(event.target.value)} />
       </Field>
       <div className="form-grid">
+        {models.length > 1 && (
+          <Field label="Voice model">
+            <select value={model} disabled={busy} onChange={(event) => {
+              setModel(event.target.value);
+              setChosen("");
+              setLanguage("auto");
+            }}>
+              {models.map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.label}{entry.default ? ", default" : ""}</option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Voice">
           <select value={voice} onChange={(event) => setChosen(event.target.value)}>
             {data.voices.map((entry) => (
               <option key={entry.id} value={entry.id}>
-                {entry.name} ({entry.id}){entry.id === data.default_voice ? ", default" : ""}
+                {entry.name.startsWith(entry.id) ? entry.name : `${entry.name} (${entry.id})`}{isDefault && entry.id === data.default_voice ? ", default" : ""}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Language">
-          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-            <option value="auto">Work it out from the text</option>
-            {data.languages
-              .map((code) => [code, languageName(code)] as const)
-              .sort((a, b) => a[1].localeCompare(b[1]))
-              .map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </Field>
+        {data.languages.length > 1 && (
+          <Field label="Language">
+            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+              <option value="auto">Work it out from the text</option>
+              {data.languages
+                .map((code) => [code, languageName(code)] as const)
+                .sort((a, b) => a[1].localeCompare(b[1]))
+                .map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
       <div className="row">
         {playing ? (
@@ -112,10 +129,10 @@ function Listen({ go }: { go: Go }) {
           <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void listen()}>Listen</button>
         )}
         <button type="button" disabled={busy || !text.trim()} onClick={() => void save()}>Save as MP3</button>
-        {voice !== data.default_voice && (
+        {(!isDefault || voice !== data.default_voice) && (
           <button type="button" className="quiet" disabled={busy} onClick={() => run(async () => {
-            await api("/v1/admin/speech/voice", "PUT", { voice });
-            await reload();
+            await api("/v1/admin/speech/voice", "PUT", { model, voice });
+            await Promise.all([reload(), reloadModels()]);
           }, `${name} is now the default voice.`)}>Make default</button>
         )}
       </div>
@@ -140,7 +157,7 @@ function VoiceModelCard({ model, reload }: { model: VoiceModel; reload: () => Pr
       await reload();
     }, done);
   return (
-    <Card title={model.label}>
+    <Card title={model.label} aside={model.default && <span className="tag good">Default</span>}>
       <p>{model.description}</p>
       <dl className="facts">
         <dt>Download</dt><dd>{bytes(model.size_bytes)}</dd>
@@ -151,9 +168,7 @@ function VoiceModelCard({ model, reload }: { model: VoiceModel; reload: () => Pr
           <a href={model.license_url} target="_blank" rel="noopener noreferrer">{model.license_name}</a>. {model.license_notice}
         </dd>
       </dl>
-      {!model.runtime_available && (
-        <p className="notice warn">This gateway was installed without sherpa-onnx, which runs this model.</p>
-      )}
+      {model.runtime_problem && <p className="notice warn">{model.runtime_problem}</p>}
       {model.error && <p className="notice failed">{model.error}</p>}
       {model.state === "downloading" && <Progress transfer={model} />}
       <div className="row">
