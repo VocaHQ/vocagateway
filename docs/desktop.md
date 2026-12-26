@@ -11,6 +11,8 @@ build has been run outside CI so far.
 | Transcribe | Phones |
 | --- | --- |
 | ![Transcribing two files](images/desktop/transcribe.png) | ![Pairing a phone](images/desktop/phones.png) |
+| **Logs** | **Settings** |
+| ![What the gateway did, newest first](images/desktop/logs.png) | ![Start at login, network access and the port](images/desktop/settings.png) |
 
 ## What is inside
 
