@@ -134,15 +134,17 @@ cannot be combined with these formats.
 ## Text to speech
 
 First download a voice model on the WebUI's **Voices** page, where you can also
-listen to the voices and choose the default one. You can install both:
+listen to the voices and choose the default one. You can install several:
 
 | Model | Download | Voices | Languages | Licence |
 | --- | --- | --- | --- | --- |
 | Supertonic 3 | 129 MB | 10 | 31, including Hindi | [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE): commercial use is allowed, some uses are forbidden |
 | Phonon 31M | 69 MB | 16, American and British | English | [Apache 2.0](https://huggingface.co/gradium/phonon-31m-en/blob/main/LICENSE) |
+| ZONOS3-Mini | 1.4 GB | 24 | 10: English, French, German, Hindi, Italian, Korean, Mandarin, Portuguese, Spanish, Telugu | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
-Phonon starts speaking sooner. On an x86 processor it needs AVX2, which most have
-had since about 2015. Without the WebUI, use the gateway token:
+Phonon starts speaking sooner. ZONOS3-Mini runs only natively on a Mac with Apple
+silicon, uses its GPU and about 1.6 GB of memory. For Phonon, an x86 processor needs
+AVX2, which most have had since about 2015. Without the WebUI, use the gateway token:
 
 ```sh
 curl -X POST http://127.0.0.1:8765/v1/admin/speech/models/speech:supertonic-3/download \
@@ -206,12 +208,16 @@ await writeFile("speech.mp3", response.body);
 | `language` | A code such as `en` or `hi`. Omitted or `auto`: the model works from the text |
 | `response_format` | `mp3` (default), `opus`, `aac`, `flac`, `wav`, or `pcm` (24 kHz, 16-bit, mono, no header) |
 | `speed` | 0.25 to 4. Default 1. Above 2 it is hard to understand |
-| `model` | `speech:supertonic-3` or `speech:phonon-31m-en`. Omitted, or any other name such as `tts-1`: the gateway chooses |
+| `model` | `speech:supertonic-3`, `speech:phonon-31m-en` or `speech:zonos3-mini`. Omitted, or any other name such as `tts-1`: the gateway chooses |
 
 The gateway chooses the default model, unless only another installed one has the
 voice you asked for or can speak the language. Hindi text goes to Supertonic even
 when Phonon is the default. A voice or model you name is never replaced: if it
 cannot speak the text, the answer is `422 language_unsupported`.
+
+A ZONOS3 voice speaks only the `languages` listed for it. Send `language` for text
+in French, German, Italian, Portuguese or Spanish: from the letters alone it cannot
+be told from English, so an English voice would read it.
 
 The audio is sent while it is still being spoken, so a player that streams can
 start after the first sentence. `wav` is the exception: it is sent whole, because

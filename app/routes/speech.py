@@ -12,6 +12,7 @@ from starlette.types import Receive, Scope, Send
 
 from app import context, errors
 from app.schemas import SpeechCreateRequest, SpeechVoice, SpeechVoicesResponse
+from app.speech.catalog import SpeechModel
 from app.speech.choice import Wanted, choose, refused
 from app.speech.encoding import FORMATS
 from app.speech.manager import SpeechManager, SpeechRequest, SpokenAudio
@@ -61,12 +62,12 @@ async def create_speech(
 ) -> Response:
     text = _text(body.input)
     language = _language(body.language)
-    model, voice = choose(manager, Wanted(text, _voice(body.voice), language, body.model))
+    choice = choose(manager, Wanted(text, _voice(body.voice), language, body.model))
     chosen = SpeechRequest(
-        model=model,
+        model=choice.model,
         text=text,
-        voice=voice,
-        language=language,
+        voice=choice.voice,
+        language=choice.language,
         response_format=_format(body.response_format),
         speed=body.speed,
     )
@@ -82,11 +83,18 @@ async def list_voices(manager: SpeechDependency, model: str | None = None) -> Sp
     return SpeechVoicesResponse(
         model=chosen.id,
         models=[entry.id for entry in manager.installed()],
-        voices=[SpeechVoice(id=voice.id, name=voice.label) for voice in chosen.voices],
+        voices=voice_entries(chosen),
         default_voice=manager.default_voice(chosen).id,
         languages=list(chosen.languages),
         formats=list(FORMATS),
     )
+
+
+def voice_entries(model: SpeechModel) -> list[SpeechVoice]:
+    return [
+        SpeechVoice(id=voice.id, name=voice.label, languages=list(voice.languages))
+        for voice in model.voices
+    ]
 
 
 def _text(raw: str) -> str:

@@ -425,6 +425,8 @@ class SpeechCreateRequest(BaseModel):
 class SpeechVoice(BaseModel):
     id: str
     name: str
+    # Empty when it speaks every language of its model.
+    languages: list[str] = Field(default_factory=list)
 
 
 class SpeechVoicesResponse(BaseModel):

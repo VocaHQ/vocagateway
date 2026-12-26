@@ -45,7 +45,7 @@ GRACEFUL_SHUTDOWN_SECONDS = 5
 FORCED_EXIT_SECONDS = 9
 HOMEBREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
 ENGINE_MODULES = ("sherpa_onnx", "faster_whisper", "moonshine_voice", "ptts")
-APPLE_ENGINE_MODULES = ("mlx.core", "mlx_audio.stt")
+APPLE_ENGINE_MODULES = ("mlx.core", "mlx_audio.stt", "mlx_audio.tts", "zyphra_textnorm")
 
 
 UI_PREFIX = "/desktop/"

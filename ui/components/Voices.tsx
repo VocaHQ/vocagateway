@@ -49,7 +49,10 @@ function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadMode
 
   const isDefault = models.some((entry) => entry.id === model && entry.default);
   const voice = chosen || data.default_voice;
-  const name = data.voices.find((entry) => entry.id === voice)?.name ?? voice;
+  const spoken = data.voices.find((entry) => entry.id === voice);
+  const name = spoken?.name ?? voice;
+  // Some voices speak only a few of their model's languages.
+  const languages = spoken?.languages.length ? spoken.languages : data.languages;
   const wanted = { model, input: text, voice, language };
   const listen = () =>
     run(async () => {
@@ -102,7 +105,10 @@ function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadMode
           </Field>
         )}
         <Field label="Voice">
-          <select value={voice} onChange={(event) => setChosen(event.target.value)}>
+          <select value={voice} onChange={(event) => {
+            setChosen(event.target.value);
+            setLanguage("auto");
+          }}>
             {data.voices.map((entry) => (
               <option key={entry.id} value={entry.id}>
                 {entry.name.startsWith(entry.id) ? entry.name : `${entry.name} (${entry.id})`}{isDefault && entry.id === data.default_voice ? ", default" : ""}
@@ -110,11 +116,11 @@ function Listen({ models, reloadModels, go }: { models: VoiceModel[]; reloadMode
             ))}
           </select>
         </Field>
-        {data.languages.length > 1 && (
+        {languages.length > 1 && (
           <Field label="Language">
             <select value={language} onChange={(event) => setLanguage(event.target.value)}>
               <option value="auto">Work it out from the text</option>
-              {data.languages
+              {languages
                 .map((code) => [code, languageName(code)] as const)
                 .sort((a, b) => a[1].localeCompare(b[1]))
                 .map(([code, label]) => <option key={code} value={code}>{label}</option>)}

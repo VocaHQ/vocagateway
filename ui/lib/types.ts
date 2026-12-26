@@ -104,7 +104,7 @@ export type Model = Transfer & {
   runtime_requirement: string | null;
   runtime_hint: string | null;
 };
-export type Voice = { id: string; name: string };
+export type Voice = { id: string; name: string; languages: string[] };
 export type VoiceList = { model: string; voices: Voice[]; default_voice: string; languages: string[]; formats: string[] };
 export type VoiceModel = Transfer & {
   id: string;
