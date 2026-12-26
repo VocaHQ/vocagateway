@@ -5,7 +5,11 @@ import dataclasses
 import io
 import sys
 import tarfile
+import threading
 import time
+from collections.abc import Iterator
+from http.client import IncompleteRead
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib import request as urllib_request
 
@@ -1568,3 +1572,79 @@ async def test_hf_manifest_downloads_only_runtime_files(
         assert state.status == "completed"
         assert set(fetched) == {"model.safetensors", "config.json"}
         assert state.total_bytes == 5
+
+
+class DroppingServer(BaseHTTPRequestHandler):
+    """Sends at most a part of the file on each connection, then hangs up."""
+
+    file_bytes = bytes(range(250)) * 4000
+    part = 300_000
+    resumes = True
+    asked: list[str | None] = []
+
+    def do_GET(self) -> None:  # noqa: N802
+        wanted = self.headers.get("Range")
+        self.asked.append(wanted)
+        start = int(wanted[len("bytes=") : -1]) if wanted and self.resumes else 0
+        rest = self.file_bytes[start:]
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(len(rest)))
+        if start:
+            total = len(self.file_bytes)
+            self.send_header("Content-Range", f"bytes {start}-{total}/{total}")
+        self.end_headers()
+        self.wfile.write(rest[: self.part])
+
+    def log_message(self, *_args: object) -> None:
+        """Stay quiet."""
+
+
+@pytest.fixture
+def dropping_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(DroppingServer, "asked", [])
+    server = ThreadingHTTPServer(("127.0.0.1", 0), DroppingServer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/model"
+    server.shutdown()
+    server.server_close()
+
+
+def fetch_dropped(url: str, target: Path, digest: str | None) -> model_manager.DownloadState:
+    state = model_manager.DownloadState(model_id=DOWNLOAD_STATE_MODEL_ID)
+    model_manager._download_file(url, target, state, threading.Event(), "model", digest)
+    return state
+
+
+def test_a_dropped_download_goes_on_where_it_stopped(dropping_server: str, tmp_path: Path) -> None:
+    target = tmp_path / "model"
+    state = fetch_dropped(dropping_server, target, _sha256(DroppingServer.file_bytes))
+    assert target.read_bytes() == DroppingServer.file_bytes
+    assert state.downloaded_bytes == state.total_bytes == len(DroppingServer.file_bytes)
+    # Four connections: more drops than the usual number of attempts allows.
+    assert DroppingServer.asked == [None, "bytes=300000-", "bytes=600000-", "bytes=900000-"]
+
+
+def test_a_download_without_a_digest_starts_again(dropping_server: str, tmp_path: Path) -> None:
+    with pytest.raises(IncompleteRead):
+        fetch_dropped(dropping_server, tmp_path / "model", None)
+    assert DroppingServer.asked == [None, None, None]
+
+
+def test_a_server_that_cannot_resume_sends_the_file_again(
+    dropping_server: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(DroppingServer, "resumes", False)
+    monkeypatch.setattr(DroppingServer, "part", len(DroppingServer.file_bytes))
+    original = DroppingServer.do_GET
+
+    def first_is_short(handler: DroppingServer) -> None:
+        handler.part = len(handler.file_bytes) if handler.asked else 300_000
+        original(handler)
+
+    monkeypatch.setattr(DroppingServer, "do_GET", first_is_short)
+    target = tmp_path / "model"
+    state = fetch_dropped(dropping_server, target, _sha256(DroppingServer.file_bytes))
+    assert target.read_bytes() == DroppingServer.file_bytes
+    assert state.downloaded_bytes == len(DroppingServer.file_bytes)
+    assert DroppingServer.asked == [None, "bytes=300000-"]

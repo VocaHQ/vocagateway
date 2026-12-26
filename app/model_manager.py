@@ -922,11 +922,15 @@ def _download_file(
     A dropped connection, short response, or checksum mismatch is retried a
     few times against the exact same expected digest. A persistent mismatch is
     still rejected; retrying can only accept bytes that satisfy the pin.
+
+    With an expected digest, a dropped transfer goes on where it stopped, for as
+    long as each connection brings something new. Without one it starts again,
+    because nothing would notice that the file had changed in between.
     """
     download = _DownloadAttempt(url, destination, state, cancel, display_name, expected_sha256)
     return _call_with_retries(
         download.run,
-        on_retry=download.rollback,
+        on_retry=download.prepare_retry,
         retryable_errors=(*_RETRYABLE_NETWORK_ERRORS, ModelIntegrityError),
         retry_delay=download.retry_delay,
     )
@@ -940,28 +944,24 @@ class _DownloadAttempt:
     cancel: threading.Event
     display_name: str
     expected_sha256: str | None
-    bytes_this_attempt: int = 0
+    # What is on disk so far, over every connection, and its running digest.
+    received: int = 0
+    digest: Any = field(default_factory=hashlib.sha256)
     response_size: int | None = None
 
     def run(self) -> str:
-        self.bytes_this_attempt = 0
-        self.response_size = None
-        request = urllib_request.Request(self.url, headers={"User-Agent": USER_AGENT})
-        digest = hashlib.sha256()
-        with urllib_request.urlopen(request, timeout=60) as response:
-            self._set_total_bytes(response)
-            self.destination.parent.mkdir(parents=True, exist_ok=True)
-            self.state.current_file = self.display_name or self.destination.name
-            with self.destination.open("wb") as output:
-                self._write_response(response, output, digest)
-        self._verify_response_size()
-        actual = digest.hexdigest()
-        self._verify_digest(actual)
-        return actual
+        while True:
+            before = self.received
+            try:
+                return self._transfer()
+            except _RETRYABLE_NETWORK_ERRORS:
+                if self.expected_sha256 is None or self.received <= before:
+                    raise
+            time.sleep(_RETRY_BACKOFF_SECONDS)
 
-    def rollback(self) -> None:
-        self.destination.unlink(missing_ok=True)
-        self.state.downloaded_bytes = max(0, self.state.downloaded_bytes - self.bytes_this_attempt)
+    def prepare_retry(self) -> None:
+        if self.expected_sha256 is None:
+            self._start_over()
 
     def retry_delay(self, error: BaseException, attempt: int) -> float:
         """Retry a checksum mismatch immediately; back off for network failures."""
@@ -969,34 +969,69 @@ class _DownloadAttempt:
             return 0
         return _RETRY_BACKOFF_SECONDS * attempt
 
+    def _transfer(self) -> str:
+        headers = {"User-Agent": USER_AGENT}
+        if self.received:
+            headers["Range"] = f"bytes={self.received}-"
+        request = urllib_request.Request(self.url, headers=headers)
+        self.response_size = None
+        try:
+            response = urllib_request.urlopen(request, timeout=60)
+        except urllib_error.HTTPError:
+            self._start_over()
+            raise
+        with response:
+            if self.received and not self._continues(response):
+                self._start_over()
+            self._set_total_bytes(response)
+            self.destination.parent.mkdir(parents=True, exist_ok=True)
+            self.state.current_file = self.display_name or self.destination.name
+            with self.destination.open("ab" if self.received else "wb") as output:
+                self._write_response(response, output)
+        self._verify_response_size()
+        actual = str(self.digest.hexdigest())
+        self._verify_digest(actual)
+        return actual
+
+    def _continues(self, response: Any) -> bool:
+        """Whether the server sent the rest, rather than the whole file again."""
+        sent = str(response.headers.get("Content-Range", ""))
+        return sent.startswith(f"bytes {self.received}-")
+
+    def _start_over(self) -> None:
+        self.destination.unlink(missing_ok=True)
+        self.state.downloaded_bytes = max(0, self.state.downloaded_bytes - self.received)
+        self.received = 0
+        self.digest = hashlib.sha256()
+
     def _set_total_bytes(self, response: Any) -> None:
         length = response.headers.get("Content-Length")
         if length and length.isdigit():
-            self.response_size = int(length)
+            self.response_size = self.received + int(length)
             if self.state.total_bytes is None:
                 self.state.total_bytes = self.response_size
 
-    def _write_response(self, response: Any, output: Any, digest: Any) -> None:
+    def _write_response(self, response: Any, output: Any) -> None:
         chunk = response.read(CHUNK_SIZE)
         while chunk:
             if self.cancel.is_set():
                 raise DownloadCancelled
             output.write(chunk)
-            digest.update(chunk)
-            self.bytes_this_attempt += len(chunk)
+            self.digest.update(chunk)
+            self.received += len(chunk)
             self.state.downloaded_bytes += len(chunk)
             chunk = response.read(CHUNK_SIZE)
 
     def _verify_response_size(self) -> None:
-        if self.response_size is None or self.bytes_this_attempt == self.response_size:
+        if self.response_size is None or self.received == self.response_size:
             return
-        missing = max(0, self.response_size - self.bytes_this_attempt)
+        missing = max(0, self.response_size - self.received)
         raise http_client.IncompleteRead(b"", missing)
 
     def _verify_digest(self, actual: str) -> None:
         if self.expected_sha256 is None or actual == self.expected_sha256:
             return
-        self.destination.unlink(missing_ok=True)
+        self._start_over()
         filename = self.display_name or self.destination.name
         raise ModelIntegrityError(_digest_mismatch_message(filename, self.expected_sha256, actual))
 
