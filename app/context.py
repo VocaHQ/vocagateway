@@ -19,7 +19,7 @@ from app import (
     storage,
 )
 from app.cleanup.manager import CleanupManager
-from app.tokens import TokenStore
+from app.tokens import API_KIND, DEVICE_KIND, TokenStore
 
 VERSION = "0.2.0"
 TOKEN_FILE_HINT = "~/.config/vocagateway/token"
@@ -65,18 +65,21 @@ class GatewayContext:
     # so a context can be assembled without one in a narrow test.
     cleanup: CleanupManager | None = None
 
-    def token_matches(self, supplied: str) -> bool:
+    def access(self, supplied: str) -> str | None:
+        """The kind of access *supplied* grants, or None when it is not a token."""
         # Compared as bytes because `hmac.compare_digest` raises TypeError on
         # `str` arguments holding non-ASCII characters.
         if hmac.compare_digest(supplied.encode("utf-8"), self.settings.token.encode("utf-8")):
-            return True
-        return self.token_store.matches(supplied)
+            return DEVICE_KIND
+        token = self.token_store.find(supplied)
+        return None if token is None else token.kind
 
     def token_is_valid(self, authorization: str | None) -> bool:
+        """Whether the header may transcribe. An API key passes, so this never guards more."""
         scheme, credentials = security.utils.get_authorization_scheme_param(authorization)
         if scheme.lower() != "bearer" or not credentials:
             return False
-        return self.token_matches(credentials)
+        return self.access(credentials) is not None
 
 
 def get_context(request: Request) -> GatewayContext:
@@ -90,16 +93,29 @@ TokenCredentialsDependency = Annotated[
 ]
 
 
-def require_token(
+def require_any_token(
     ctx: GatewayContextDependency,
     credentials: TokenCredentialsDependency,
-) -> None:
+) -> str:
+    """Accept API keys too. Only for routes that transcribe or describe doing so."""
     # credentials is None when the header is absent, empty, or carries a
     # non-bearer scheme; all three are the same 401 as a wrong token.
     presented_token = "" if credentials is None else credentials.credentials
-    if not ctx.token_matches(presented_token):
+    access = ctx.access(presented_token)
+    if access is None:
         raise errors.APIProblem(
             status.HTTP_401_UNAUTHORIZED,
             "unauthorized",
             "A valid bearer token is required.",
+        )
+    return access
+
+
+def require_token(access: Annotated[str, Depends(require_any_token)]) -> None:
+    """The default for every route: full access, which an API key does not have."""
+    if access == API_KIND:
+        raise errors.APIProblem(
+            status.HTTP_403_FORBIDDEN,
+            "api_key_not_allowed",
+            "An API key can only transcribe. Use the gateway token for this.",
         )

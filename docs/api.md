@@ -1,0 +1,142 @@
+# Using the gateway from your own software
+
+Send a recording, get the text back. The endpoint follows OpenAI's transcription
+API, so most tools that accept a custom OpenAI base URL work with it. The audio
+goes to the machine running the gateway and nowhere else.
+
+## 1. Create an API key
+
+Open the WebUI, go to **API**, name what will use the key, and copy it. It is
+shown once: the gateway stores only a SHA-256 digest.
+
+An API key can transcribe and read `/v1/capabilities`. Everything else answers
+`403 api_key_not_allowed`. The gateway token and device tokens also work here,
+but they have full control of the gateway, so do not give them to other software.
+
+To create a key without the WebUI, use the gateway token:
+
+```sh
+curl http://127.0.0.1:8765/v1/admin/tokens \
+  -H "Authorization: Bearer $VOCAGATEWAY_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label": "Meeting notes script", "kind": "api"}'
+```
+
+The key is `token` in the answer. `GET /v1/admin/tokens` lists keys without their
+secrets, and `DELETE /v1/admin/tokens/{id}` revokes one at once.
+
+## 2. Send a recording
+
+```sh
+export VOCAGATEWAY_API_KEY="paste your key"
+
+curl http://127.0.0.1:8765/v1/audio/transcriptions \
+  -H "Authorization: Bearer $VOCAGATEWAY_API_KEY" \
+  -F file=@recording.mp3 \
+  -F language=en
+```
+
+```json
+{"text": "Hello from the gateway."}
+```
+
+Python, with OpenAI's library:
+
+```python
+# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8765/v1",
+    api_key=os.environ["VOCAGATEWAY_API_KEY"],
+)
+with open("recording.mp3", "rb") as audio:
+    result = client.audio.transcriptions.create(
+        model="whisper-1",  # required by the library, ignored by the gateway
+        file=audio,
+    )
+print(result.text)
+```
+
+JavaScript:
+
+```js
+// Node.js 20 or later. Save as transcribe.mjs
+import { openAsBlob } from "node:fs";
+
+const form = new FormData();
+form.set("file", await openAsBlob("recording.mp3"), "recording.mp3");
+
+const response = await fetch("http://127.0.0.1:8765/v1/audio/transcriptions", {
+  method: "POST",
+  headers: { Authorization: `Bearer ${process.env.VOCAGATEWAY_API_KEY}` },
+  body: form,
+});
+const result = await response.json();
+if (!response.ok) throw new Error(result.error.message);
+console.log(result.text);
+```
+
+From another machine, replace `127.0.0.1:8765` with an address from **Pair & test**.
+Call the API from a server or script rather than from a web page: the gateway
+sends no CORS headers, and a key in a page is visible to every visitor.
+
+## Request
+
+`POST /v1/audio/transcriptions`, as `multipart/form-data`:
+
+| Field | Meaning |
+| --- | --- |
+| `file` | Required. wav, mp3, m4a, mp4, flac, ogg, opus or webm. Up to 25 MiB and `VOCAGATEWAY_MAX_DURATION_SECONDS` (300 by default). Recognised by its content type, or by its file name when that is missing or `application/octet-stream` |
+| `language` | A code such as `en`. Omitted or `auto`: detected, if the model can. `hinglish_roman` asks for Hinglish in Latin script |
+| `cleanup` | `off` (default) or `conservative`, which corrects the text with the [cleanup model](cleanup.md). Name the `language` too: English left on `auto` is not corrected |
+| `model` | Accepted and ignored. The model selected in the WebUI is used |
+| `response_format` | Only `json` |
+| `stream` | Not supported; `true` is refused. See [live transcription](#live-transcription) |
+
+Other fields, such as `prompt` and `temperature`, are ignored.
+
+With `cleanup=conservative`, the headers `X-Voca-Cleanup-Status`, `-Reason`,
+`-Model` and `-Duration-Ms` say what happened.
+
+## Errors
+
+```json
+{"error": {"code": "unauthorized", "message": "A valid bearer token is required.", "recoverable": false}}
+```
+
+| Status | Codes | What to do |
+| --- | --- | --- |
+| 400 | `unsupported_response_format`, `streaming_not_supported` | Change the request |
+| 401 | `unauthorized` | The key is missing, wrong or revoked |
+| 403 | `api_key_not_allowed` | API keys only transcribe |
+| 411 | `length_required` | Send `Content-Length`; chunked uploads are refused |
+| 413 | `audio_too_large` | Send a smaller file, or compress it |
+| 415 | `unsupported_audio_type` | Convert it to a supported type |
+| 422 | `audio_empty`, `silent_audio`, `invalid_audio`, `invalid_language`, `language_unsupported` | Retrying will not help |
+| 502 | `transcription_failed` | The engine failed; try again |
+| 503 | `engine_unavailable`, `engine_overloaded` | No model is ready, or the queue is full. Wait and retry |
+
+Extra requests wait their turn, so allow a generous client timeout. The first
+request after a restart may also wait for the model to load.
+
+## Other endpoints
+
+- `GET /health/ready` needs no key. `200` means a model can transcribe.
+- `GET /v1/capabilities` reports the version, cleanup support and whether the
+  selected model can stream.
+
+### Live transcription
+
+`WS /v1/stream` is experimental and needs a model that supports streaming. Send
+the key in the `Authorization` header, then `{"type": "start", "sample_rate": 16000}`, then mono 32-bit
+float PCM as binary messages, then `{"type": "finish"}`. The gateway answers with
+`ready`, `partial` and `complete` messages.
+
+## Before you share a key
+
+Keep port `8765` off the public internet. Over plain HTTP anyone on the network
+can read the key and the audio, so use [Tailscale](tailscale.md) or an
+[HTTPS reverse proxy](../README.md#https-reverse-proxy-vps) beyond a network you
+trust.

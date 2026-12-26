@@ -109,7 +109,7 @@ class _EarlyUploadLimitRoute(APIRoute):
 router = APIRouter(
     route_class=_EarlyUploadLimitRoute,
     dependencies=[
-        Depends(context.require_token),
+        Depends(context.require_any_token),
         Depends(_UploadLimit.reject_oversized_multipart),
     ],
 )
@@ -119,12 +119,12 @@ class _AudioForm:
     @classmethod
     def suffix(cls, content_type: str | None, filename: str | None) -> str:
         normalized = cls._normalized_type(content_type, filename)
-        suffix = audio.ALLOWED_AUDIO_TYPES.get(normalized)
+        suffix = audio.FILE_AUDIO_TYPES.get(normalized)
         if suffix is None:
             raise errors.APIProblem(
                 status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
                 "unsupported_audio_type",
-                "This audio type is not supported.",
+                "Unsupported audio type. Send wav, mp3, m4a, mp4, flac, ogg, opus or webm.",
             )
         return suffix
 
@@ -184,10 +184,12 @@ class _AudioForm:
     def _normalized_type(cls, content_type: str | None, filename: str | None) -> str:
         header = (content_type or "").split(";", maxsplit=1)[0]
         normalized = header.strip().lower()
-        if normalized:
+        # curl and many HTTP libraries do not know audio types and send the
+        # generic one, so only the file name says what this is.
+        if normalized not in {"", "application/octet-stream"}:
             return normalized
         filename_suffix = Path(filename or "").suffix.lower()
-        for mime, allowed_suffix in audio.ALLOWED_AUDIO_TYPES.items():
+        for mime, allowed_suffix in audio.FILE_AUDIO_TYPES.items():
             if allowed_suffix == filename_suffix:
                 return mime
         return normalized

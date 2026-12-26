@@ -278,7 +278,7 @@ the same entry points as `vocagateway*` for one cycle; prefer the new names.
 A shipped VocaLinux can POST dictation to this gateway over the OpenAI
 transcription path. Set the engine to `remote_api`, the server URL to the
 gateway origin, the API endpoint to `/v1/audio/transcriptions` (not
-`/inference`), and the API key to the gateway bearer token. The model field is
+`/inference`), and the API key to one from the WebUI's **API** page (see [api.md](api.md)). The model field is
 ignored; the WebUI's loaded engine runs.
 
 The phone pairing contract is unchanged. This path does not create a session and

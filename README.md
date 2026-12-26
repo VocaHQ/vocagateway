@@ -1186,6 +1186,19 @@ is the live consumer. Embedding this gateway in a desktop app stays Planned.
 | [VocaPhone](https://vocaphone.vocahq.com) | Android beta / iOS [TestFlight](https://testflight.apple.com/join/wd85wQ3W) (live consumer) | [vocaphone.vocahq.com](https://vocaphone.vocahq.com) | [VocaHQ/vocaphone](https://github.com/VocaHQ/vocaphone) |
 | [VocaGateway](https://vocagateway.vocahq.com/) | Beta | [vocagateway.vocahq.com](https://vocagateway.vocahq.com/) | [VocaHQ/vocagateway](https://github.com/VocaHQ/vocagateway) |
 
+## Use it from your own software
+
+`POST /v1/audio/transcriptions` follows OpenAI's transcription API. Create a key
+on the WebUI's **API** page; it can transcribe and nothing else.
+
+```sh
+curl http://127.0.0.1:8765/v1/audio/transcriptions \
+  -H "Authorization: Bearer $VOCAGATEWAY_API_KEY" -F file=@recording.mp3
+```
+
+[docs/api.md](docs/api.md) has Python and JavaScript examples, every field, and
+the errors.
+
 ## Consumers
 
 | Project | How it uses this gateway |
@@ -1199,8 +1212,8 @@ is the live consumer. Embedding this gateway in a desktop app stays Planned.
 A running VocaLinux can treat this host as an OpenAI transcription server. Set
 the engine to `remote_api`. Server URL is the gateway origin, for example
 `http://192.168.1.20:8765`. API Endpoint must be OpenAI
-`/v1/audio/transcriptions`, not VocaLinux's default `/inference`. API Key is the
-gateway bearer token. The Model field is ignored; the engine you loaded in the
+`/v1/audio/transcriptions`, not VocaLinux's default `/inference`. API Key is
+one from the WebUI's **API** page. The Model field is ignored; the engine you loaded in the
 WebUI is what runs.
 
 ```sh

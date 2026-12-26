@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -6,6 +7,7 @@ import { diffWords } from "../lib/diff.ts";
 import { bytes, clock, duration, engineLabel, span, times } from "../lib/format.ts";
 import { NO_FILTERS, selectModels } from "../lib/models.ts";
 import { byModel, niceCeiling, percentile, speed, stages, successRate, summarise } from "../lib/stats.ts";
+import { example, isLocal, LANGUAGES } from "../lib/examples.ts";
 import { isLinuxWebKit, wav } from "../lib/recorder.ts";
 
 const model = (id, extra = {}) => ({
@@ -131,4 +133,13 @@ test("an axis ends on a round number", () => {
   assert.deepEqual([1, 180, 1000, 1001, 5200].map(niceCeiling), [1, 200, 1000, 2000, 10000]);
   assert.equal(span(724_000), "12 min 4 s");
   assert.equal(times(12.4), "12×");
+});
+
+test("every API example is in the documentation", async () => {
+  const docs = await readFile(new URL("../../docs/api.md", import.meta.url), "utf8");
+  for (const language of LANGUAGES) assert.ok(docs.includes(example(language, "http://127.0.0.1:8765")), language);
+});
+
+test("an address that only works on this machine is recognised", () => {
+  assert.deepEqual(["localhost", "127.0.0.1", "[::1]", "192.168.1.20", "gateway.example.com"].map(isLocal), [true, true, true, false, false]);
 });

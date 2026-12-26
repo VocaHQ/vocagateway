@@ -19,6 +19,9 @@ from app.runtime_config import (
     DEFAULT_IDLE_OFFLOAD_MINUTES,
 )
 
+TokenKind = Literal["device", "api"]
+DEFAULT_TOKEN_KIND: TokenKind = "device"
+
 MAXIMUM_LANGUAGE_TAG_LENGTH = 20
 MINIMUM_CUSTOM_MODEL_URL_LENGTH = 12
 MAXIMUM_CUSTOM_MODEL_URL_LENGTH = 2_000
@@ -368,12 +371,15 @@ class DeviceTokenEntry(BaseModel):
     label: str
     created_at: datetime | None
     revocable: bool
+    kind: TokenKind = DEFAULT_TOKEN_KIND
 
 
 class DeviceTokenCreateRequest(BaseModel):
     model_config = ConfigDict(extra=FORBID_EXTRA_FIELDS)
 
     label: str = Field(min_length=1, max_length=100)
+    # `device` pairs a client with full access; `api` can only transcribe.
+    kind: TokenKind = DEFAULT_TOKEN_KIND
 
 
 class DeviceTokenCreateResponse(BaseModel):
@@ -381,6 +387,7 @@ class DeviceTokenCreateResponse(BaseModel):
     label: str
     token: str
     created_at: datetime
+    kind: TokenKind = DEFAULT_TOKEN_KIND
 
 
 class DeviceTokenRevokeResponse(BaseModel):

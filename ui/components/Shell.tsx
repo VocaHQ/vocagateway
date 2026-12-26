@@ -6,6 +6,7 @@ import { MINIMUM_TOKEN_LENGTH, token, useApi } from "../lib/api.ts";
 import { engineLabel } from "../lib/format.ts";
 import type { Status } from "../lib/types.ts";
 import { About } from "./About.tsx";
+import { Api } from "./Api.tsx";
 import { Cleanup } from "./Cleanup.tsx";
 import { Models } from "./Models.tsx";
 import { Overview } from "./Overview.tsx";
@@ -20,6 +21,7 @@ const PAGES: Record<string, { label: string; icon: string; view: (go: Go, status
   models: { label: "Models", icon: "M4 4h16v6H4zM4 14h16v6H4z", view: () => <Models /> },
   cleanup: { label: "Cleanup", icon: "M4 7h16M4 12h10M4 17h7M17 14l1.5 3L22 18.5l-3.5 1.5L17 23l-1.5-3L12 18.5l3.5-1.5z", view: () => <Cleanup /> },
   pair: { label: "Pair & test", icon: "M8 2h8v20H8zM11 18h2", view: () => <Pair /> },
+  api: { label: "API", icon: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16", view: (go) => <Api go={go} /> },
   settings: { label: "Settings", icon: "M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6", view: () => <Settings /> },
   about: { label: "About", icon: "M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", view: () => <About /> },
 };

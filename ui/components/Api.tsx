@@ -1,0 +1,121 @@
+"use client";
+
+import { useState } from "react";
+
+import { api, useApi } from "../lib/api.ts";
+import { example, isLocal, LANGUAGES, type Language } from "../lib/examples.ts";
+import type { DeviceToken, Health } from "../lib/types.ts";
+import type { Go } from "./Shell.tsx";
+import { Card, Chip, copyText, Dialog, Field, PageHead, useAction } from "./ui.tsx";
+
+const DOCS = "https://github.com/VocaHQ/vocagateway/blob/main/docs/api.md";
+
+export function Api({ go }: { go: Go }) {
+  return (
+    <>
+      <PageHead title="API">
+        Transcribe from your own scripts and apps. It works like OpenAI’s transcription API, on this machine.
+      </PageHead>
+      <Keys />
+      <QuickStart go={go} />
+      <Reference />
+    </>
+  );
+}
+
+function Keys() {
+  const { data, error, reload } = useApi<DeviceToken[]>("/v1/admin/tokens");
+  const [created, setCreated] = useState<{ label: string; token: string } | null>(null);
+  const { busy, run } = useAction();
+  const keys = data?.filter((token) => token.kind === "api");
+  return (
+    <Card title="API keys">
+      <p>A key can only transcribe. It cannot change settings, models or other keys. Give each app its own.</p>
+      {error && <p className="notice failed">{error}</p>}
+      {keys && keys.length > 0 && (
+        <ul className="plain">
+          {keys.map((key) => (
+            <li key={key.id}>
+              <span>
+                {key.label}
+                {key.created_at && <small className="line">Created {new Date(key.created_at).toLocaleDateString()}</small>}
+              </span>
+              <span className="row">
+                <button type="button" className="quiet" disabled={busy} onClick={async () => {
+                  if (await confirm(`Revoke ${key.label}? Apps using it stop working at once.`))
+                    void run(async () => {
+                      await api(`/v1/admin/tokens/${encodeURIComponent(key.id)}`, "DELETE");
+                      await reload();
+                    }, `${key.label} revoked.`);
+                }}>Revoke</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="inline-form" action={(form) => run(async () => {
+        const label = String(form.get("label")).trim();
+        setCreated(await api("/v1/admin/tokens", "POST", { label, kind: "api" }));
+        await reload();
+      })}>
+        <Field label="What will use this key?">
+          <input name="label" required maxLength={100} placeholder="Meeting notes script" />
+        </Field>
+        <button className="primary" disabled={busy}>Create key</button>
+      </form>
+      {created && (
+        <Dialog title={`Key for ${created.label}`} onClose={() => setCreated(null)}>
+          <p>Copy it now. The gateway keeps only a fingerprint, so it cannot show the key again.</p>
+          <code className="block secret">{created.token}</code>
+          <button type="button" className="primary" onClick={() => run(() => copyText(created.token), "Key copied.")}>Copy key</button>
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
+function QuickStart({ go }: { go: Go }) {
+  const [language, setLanguage] = useState<Language>("curl");
+  const { run } = useAction();
+  const text = example(language, location.origin);
+  return (
+    <Card title="Send a recording" aside={<button type="button" className="quiet" onClick={() => run(() => copyText(text), "Example copied.")}>Copy</button>}>
+      <div className="chips">
+        {LANGUAGES.map((name) => <Chip key={name} on={name === language} onClick={() => setLanguage(name)}>{name}</Chip>)}
+      </div>
+      <pre className="code" tabIndex={0} aria-label={`${language} example`}><code>{text}</code></pre>
+      <p>The answer is <code>{'{"text": "…"}'}</code>.</p>
+      {isLocal(location.hostname) && (
+        <p>
+          This address works on this machine only. For another device, use one from{" "}
+          <button type="button" className="link" onClick={() => go("pair")}>Pair &amp; test</button>.
+        </p>
+      )}
+      <p>For an app with OpenAI-compatible speech settings, use base URL <code>{location.origin}/v1</code>, your key, and any model name.</p>
+    </Card>
+  );
+}
+
+function Reference() {
+  const { data: health } = useApi<Health>("/health");
+  return (
+    <Card title="Reference" aside={<a href={DOCS} target="_blank" rel="noreferrer">Full documentation</a>}>
+      <p><code>POST /v1/audio/transcriptions</code> takes a multipart form.</p>
+      <dl className="facts">
+        <dt><code>file</code></dt><dd>Required. wav, mp3, m4a, mp4, flac, ogg, opus or webm, up to 25 MB{health && ` and ${health.maximum_duration_seconds / 60} minutes`}.</dd>
+        <dt><code>language</code></dt><dd>A code such as <code>en</code> or <code>hi</code>. Leave it out to detect it, if the model can.</dd>
+        <dt><code>cleanup</code></dt><dd><code>conservative</code> corrects the transcript with the cleanup model. <code>off</code> is the default.</dd>
+        <dt><code>model</code></dt><dd>Accepted and ignored. The model selected on Models is used.</dd>
+      </dl>
+      <p>Errors are <code>{'{"error": {"code": "…", "message": "…"}}'}</code>:</p>
+      <dl className="facts">
+        <dt>401</dt><dd>The key is missing, wrong or revoked.</dd>
+        <dt>403</dt><dd>An API key was used for something other than transcribing.</dd>
+        <dt>413</dt><dd>The file is too large.</dd>
+        <dt>415</dt><dd>The file type is not supported.</dd>
+        <dt>422</dt><dd>The recording is empty, silent, too long or unreadable, or the language is not supported.</dd>
+        <dt>503</dt><dd>No model is ready, or too many requests are waiting. Try again shortly.</dd>
+      </dl>
+    </Card>
+  );
+}
