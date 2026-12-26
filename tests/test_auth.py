@@ -187,8 +187,11 @@ async def _create_key(client: httpx.AsyncClient, *permissions: str) -> dict[str,
     [
         ((), {"/v1/audio/transcriptions"}),
         (("transcribe",), {"/v1/audio/transcriptions"}),
-        (("speak",), set()),
-        (("transcribe", "speak"), {"/v1/audio/transcriptions"}),
+        (("speak",), {"/v1/audio/speech", "/v1/audio/voices"}),
+        (
+            ("transcribe", "speak"),
+            {"/v1/audio/transcriptions", "/v1/audio/speech", "/v1/audio/voices"},
+        ),
     ],
 )
 async def test_an_api_key_reaches_only_what_it_was_given(

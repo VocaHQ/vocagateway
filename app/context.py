@@ -19,6 +19,7 @@ from app import (
     storage,
 )
 from app.cleanup.manager import CleanupManager
+from app.speech.manager import SpeechManager
 from app.tokens import FULL_ACCESS, MANAGE, SPEAK, TRANSCRIBE, TokenStore
 
 VERSION = "0.2.0"
@@ -60,6 +61,7 @@ class GatewayContext:
     readiness: readiness.ReadinessMonitor
     pairing_config: runtime_config.RuntimeConfig
     config_path: Path
+    speech: SpeechManager
     # Owned separately from the speech engine, and shut down separately: a
     # cleanup runtime's lifecycle never touches an ASR selection. Optional only
     # so a context can be assembled without one in a narrow test.

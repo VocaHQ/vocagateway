@@ -17,7 +17,7 @@ export function Api({ go }: { go: Go }) {
   return (
     <>
       <PageHead title="API">
-        Transcribe from your own scripts and apps. It works like OpenAI’s transcription API, on this machine.
+        Transcribe and speak from your own scripts and apps. It works like OpenAI’s audio API, on this machine.
       </PageHead>
       <Keys />
       <QuickStart go={go} />

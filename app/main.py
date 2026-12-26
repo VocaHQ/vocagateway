@@ -30,15 +30,18 @@ from app.routes import (
     admin_cleanup,
     admin_config,
     admin_models,
+    admin_speech,
     admin_status,
     admin_tokens,
     capabilities,
     health,
     pairing,
     sessions,
+    speech,
     streaming,
     transcriptions,
 )
+from app.speech import manager as speech_manager
 
 WEBUI_DIR = Path(__file__).parent / "webui"
 # The Next.js interface, once `just ui` or the image build has put it there.
@@ -68,12 +71,14 @@ ROUTERS = (
     capabilities.router,
     sessions.router,
     transcriptions.router,
+    speech.router,
     streaming.router,
     admin_status.router,
     admin_tokens.router,
     admin_models.router,
     admin_config.router,
     admin_cleanup.router,
+    admin_speech.router,
     pairing.router,
 )
 
@@ -174,6 +179,7 @@ class _AppBuilder:
             pairing_config=pair_cfg,
             config_path=cfg.config_path,
             cleanup=cleanup_manager,
+            speech=speech_manager.build_manager(cfg),
         )
 
     def _setup_routes(self, app: FastAPI, ctx: context.GatewayContext) -> None:
@@ -229,17 +235,16 @@ async def _app_lifespan(app: FastAPI) -> Any:
 
 
 async def _monitor_cleanup_idle(ctx: context.GatewayContext) -> None:
-    """Release a managed cleanup worker once it has been idle long enough.
+    """Release the cleanup worker and the voice model once idle long enough.
 
     Entirely separate from the speech engine's idle offload: this can never
     unload an ASR model, and it never runs while a cleanup lease is out.
     """
-    manager = ctx.cleanup
-    if manager is None:
-        return
     while True:
         await asyncio.sleep(CLEANUP_IDLE_POLL_SECONDS)
-        manager.offload_if_idle()
+        if ctx.cleanup is not None:
+            ctx.cleanup.offload_if_idle()
+        ctx.speech.offload_if_idle()
 
 
 async def _shutdown_runtime(

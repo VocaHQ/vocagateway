@@ -33,6 +33,10 @@ class TranscriptionProcessError(Exception):
     """The transcription engine failed while processing audio."""
 
 
+class SpeechProcessError(Exception):
+    """Text could not be turned into speech."""
+
+
 class LanguageUnsupportedError(TranscriptionProcessError):
     """The request asked for a language the loaded model cannot transcribe.
 

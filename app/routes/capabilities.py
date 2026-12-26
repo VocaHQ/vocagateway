@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends
 
 from app.cleanup.base import RESOLVED_MODES
 from app.context import VERSION, GatewayContextDependency, require_any_token
-from app.schemas import CapabilitiesResponse, CleanupCapability
+from app.schemas import CapabilitiesResponse, CleanupCapability, SpeechCapability
+from app.speech.engine import runtime_available
 from app.text_styles import SUPPORTED_WRITING_STYLES
 
 router = APIRouter(dependencies=[Depends(require_any_token)])
@@ -32,12 +33,20 @@ async def capabilities(ctx: GatewayContextDependency) -> CapabilitiesResponse:
         styles=[style for style in STYLE_ORDER if style in SUPPORTED_WRITING_STYLES],
         streaming_supported=_streaming_supported(ctx),
         cleanup=_cleanup_capability(ctx),
+        speech=_speech_capability(ctx),
     )
 
 
 def _streaming_supported(ctx: GatewayContextDependency) -> bool:
     engine = ctx.engine_provider.current()
     return bool(getattr(engine, "supports_streaming", False))
+
+
+def _speech_capability(ctx: GatewayContextDependency) -> SpeechCapability:
+    model = ctx.speech.model()
+    if model is None or not runtime_available():
+        return SpeechCapability(supported=False)
+    return SpeechCapability(supported=True, model_id=model.id, languages=list(model.languages))
 
 
 def _cleanup_capability(ctx: GatewayContextDependency) -> CleanupCapability:

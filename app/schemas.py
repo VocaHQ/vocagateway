@@ -110,11 +110,20 @@ class CleanupCapability(BaseModel):
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
 
 
+class SpeechCapability(BaseModel):
+    """Whether this gateway can speak. `GET /v1/audio/voices` has the details."""
+
+    supported: bool
+    model_id: str | None = None
+    languages: list[str] = []
+
+
 class CapabilitiesResponse(BaseModel):
     version: str
     styles: list[str]
     streaming_supported: bool
     cleanup: CleanupCapability
+    speech: SpeechCapability
 
 
 class HealthResponse(BaseModel):
@@ -396,6 +405,51 @@ class DeviceTokenCreateResponse(BaseModel):
 
 class DeviceTokenRevokeResponse(BaseModel):
     revoked: bool
+
+
+SLOWEST_SPEECH = 0.25
+
+
+class SpeechCreateRequest(BaseModel):
+    """OpenAI's fields, plus `language`. Unknown ones are ignored, as for transcription."""
+
+    input: str
+    model: str | None = None
+    voice: str | None = None
+    language: str | None = None
+    response_format: str = "mp3"
+    speed: float = Field(default=1, ge=SLOWEST_SPEECH, le=4)
+    stream_format: str | None = None
+
+
+class SpeechVoice(BaseModel):
+    id: str
+    name: str
+
+
+class SpeechVoicesResponse(BaseModel):
+    model: str
+    voices: list[SpeechVoice]
+    languages: list[str]
+    formats: list[str]
+
+
+class SpeechModelEntry(BaseModel):
+    id: str
+    label: str
+    description: str
+    size_bytes: int
+    languages: list[str]
+    voices: list[SpeechVoice]
+    license_name: str
+    license_url: str
+    license_notice: str
+    source_url: str
+    runtime_available: bool
+    state: str
+    downloaded_bytes: int | None = None
+    total_bytes: int | None = None
+    error: str | None = None
 
 
 class DownloadResponse(BaseModel):
