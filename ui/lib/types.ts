@@ -1,12 +1,15 @@
 // The parts of the gateway's admin API this app reads. See app/schemas.py.
 export type EngineStatus = { id: string; name: string; ready: boolean };
-export type HistoryPoint = {
+export type Job = {
+  sequence: number;
   uptime_seconds: number;
-  queue_depth: number;
-  active_transcriptions: number;
-  last_latency_ms: number | null;
-  successful_transcriptions: number;
-  failed_transcriptions: number;
+  outcome: "completed" | "live" | "failed";
+  total_ms: number;
+  normalization_ms: number | null;
+  model_load_ms: number | null;
+  inference_ms: number | null;
+  audio_duration_ms: number | null;
+  engine: string | null;
 };
 export type Metrics = {
   uptime_seconds: number;
@@ -30,7 +33,8 @@ export type Metrics = {
   cleanup_disabled: number;
   cleanup_skipped: number;
   cleanup_last_ms: number | null;
-  history: HistoryPoint[];
+  audio_transcribed_ms: number;
+  recent_jobs: Job[];
 };
 export type Status = {
   version: string;

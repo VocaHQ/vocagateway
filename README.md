@@ -416,7 +416,9 @@ the API works and `/` answers `503` with these instructions.
 The authenticated WebUI provides:
 
 - dependency, storage, model, and engine setup checks
-- process uptime, active/queued work, outcomes, rejections, and stage-level latency
+- speed against real time, typical wait, audio transcribed, and success rate, with a
+  stage-by-stage timing for each of the last 40 recordings and a comparison between
+  the models you have used
 - detected CPU allocation/features, container state, and available accelerators
 - hardware-aware model recommendations and disk-size/RAM guidance
 - the maker of every model, at a glance: NVIDIA's

@@ -3,12 +3,13 @@ from __future__ import annotations
 from typing import Any, cast
 
 from app.cleanup.base import MODE_OFF, CleanupOutcome
-from app.metrics import MetricsSnapshot, PipelineTiming
+from app.metrics import JobRecord, MetricsSnapshot, PipelineTiming
 from app.schemas import (
     AdminModelEntry,
     CleanupResult,
     MetricsHistoryPoint,
     OperationalMetricsStatus,
+    RecentJob,
     ResolvedCleanupMode,
     SessionResponse,
 )
@@ -95,6 +96,30 @@ def metrics_status(metrics: MetricsSnapshot) -> OperationalMetricsStatus:
             )
             for point in metrics.history
         ],
+        audio_transcribed_ms=metrics.audio_transcribed_ms,
+        recent_jobs=[_recent_job(job) for job in metrics.recent_jobs],
+    )
+
+
+def _recent_job(job: JobRecord) -> RecentJob:
+    timing = job.timing
+    if timing is None:
+        return RecentJob(
+            sequence=job.sequence,
+            uptime_seconds=job.uptime_seconds,
+            outcome="live" if job.success else "failed",
+            total_ms=job.total_ms,
+        )
+    return RecentJob(
+        sequence=job.sequence,
+        uptime_seconds=job.uptime_seconds,
+        outcome="completed",
+        total_ms=job.total_ms,
+        normalization_ms=timing.normalization_ms,
+        model_load_ms=timing.model_load_ms,
+        inference_ms=timing.inference_ms,
+        audio_duration_ms=timing.audio_duration_ms,
+        engine=timing.engine,
     )
 
 

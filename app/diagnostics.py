@@ -10,6 +10,7 @@ NEVER_INCLUDED: tuple[str, ...] = (
     "recording audio",
     "transcript text",
     "session identifiers",
+    "the timeline of individual recordings",
     "the local username in filesystem paths",
 )
 
@@ -59,7 +60,8 @@ def build_diagnostics_bundle(
         bind_host=status.bind_host,
         port=status.port,
         setup=status.setup,
-        metrics=status.metrics,
+        # When each recording was made is the user's business, not a bug report's.
+        metrics=status.metrics.model_copy(update={"recent_jobs": []}),
         readiness=status.readiness,
         config=redacted_config,
         never_included=list(NEVER_INCLUDED),

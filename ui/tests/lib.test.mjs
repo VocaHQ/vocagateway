@@ -3,8 +3,9 @@ import { test } from "node:test";
 
 import { externalize } from "../scripts/externalize.mjs";
 import { diffWords } from "../lib/diff.ts";
-import { bytes, clock, duration, engineLabel } from "../lib/format.ts";
+import { bytes, clock, duration, engineLabel, span, times } from "../lib/format.ts";
 import { NO_FILTERS, selectModels } from "../lib/models.ts";
+import { byModel, niceCeiling, percentile, speed, stages, successRate, summarise } from "../lib/stats.ts";
 import { isLinuxWebKit, wav } from "../lib/recorder.ts";
 
 const model = (id, extra = {}) => ({
@@ -85,4 +86,49 @@ test("a WAV holds every sample after a header that describes it", () => {
   assert.equal(file.getUint32(24, true), 16_000);
   assert.equal(file.getUint32(40, true), 6);
   assert.deepEqual([44, 46, 48].map((offset) => file.getInt16(offset, true)), [1, -2, 3]);
+});
+
+const job = (sequence, change = {}) => ({
+  sequence, uptime_seconds: sequence, outcome: "completed", total_ms: 1000, normalization_ms: 100,
+  model_load_ms: 0, inference_ms: 800, audio_duration_ms: 5000, engine: "a:one", ...change,
+});
+
+test("live streams and failures do not change the speed", () => {
+  const jobs = [
+    job(1),
+    job(2, { outcome: "live", total_ms: 60_000, audio_duration_ms: null }),
+    job(3, { outcome: "failed", total_ms: 9000, audio_duration_ms: null }),
+  ];
+  assert.deepEqual(summarise(jobs), { count: 1, typical: 1000, slow: 1000, speed: 5 });
+  assert.deepEqual(summarise([]), { count: 0, typical: null, slow: null, speed: null });
+});
+
+test("a percentile is one of the readings", () => {
+  const values = [10, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  assert.equal(percentile(values, 0.5), 5);
+  assert.equal(percentile(values, 0.9), 9);
+  assert.equal(percentile([7], 0.5), 7);
+});
+
+test("models are compared fastest first", () => {
+  const rows = byModel([job(1), job(2, { engine: "b:two", total_ms: 500 }), job(3)]);
+  assert.deepEqual(rows.map((row) => [row.engine, row.count, row.speed]), [["b:two", 1, 10], ["a:one", 2, 5]]);
+});
+
+test("the stages of a recording add up to the time it took", () => {
+  assert.equal(stages(job(1)).reduce((sum, stage) => sum + stage.value, 0), 1000);
+  assert.equal(stages(job(1)).at(-1).value, 100);
+  assert.equal(speed(job(1, { audio_duration_ms: 0 })), null);
+});
+
+test("one failure never reads as a perfect record", () => {
+  assert.equal(successRate(999, 1), 99);
+  assert.equal(successRate(5, 0), 100);
+  assert.equal(successRate(0, 0), null);
+});
+
+test("an axis ends on a round number", () => {
+  assert.deepEqual([1, 180, 1000, 1001, 5200].map(niceCeiling), [1, 200, 1000, 2000, 10000]);
+  assert.equal(span(724_000), "12 min 4 s");
+  assert.equal(times(12.4), "12×");
 });

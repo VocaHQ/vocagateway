@@ -57,6 +57,11 @@ def _status(paths: schemas.PathStatus) -> schemas.AdminStatusResponse:
             rejected_transcriptions=0,
             average_latency_ms=TEST_LATENCY_MS,
             last_latency_ms=TEST_LATENCY_MS,
+            recent_jobs=[
+                schemas.RecentJob(
+                    sequence=1, uptime_seconds=1, outcome="live", total_ms=TEST_LATENCY_MS
+                )
+            ],
         ),
         readiness=schemas.ReadinessStatus(
             probe_age_seconds=1.0, warmup_state="complete", warmed_bytes=0
@@ -143,3 +148,14 @@ def test_build_diagnostics_bundle_redacts_c_a8a1b() -> None:
     )
     assert bundle.config.sherpa_model == "sherpa-onnx:sensevoice-small-int8"
     assert home not in bundle.model_dump_json()
+
+
+def test_diagnostics_leave_out_when_each_recording_was_made() -> None:
+    status = _status(
+        schemas.PathStatus(data_dir="/d", models_dir="/m", config_file="/c", token_file="/t")
+    )
+    bundle = build_diagnostics_bundle(status, _config())
+    assert bundle.metrics.recent_jobs == []
+    assert bundle.metrics.successful_transcriptions == 3
+    # The live status keeps them.
+    assert status.metrics.recent_jobs
