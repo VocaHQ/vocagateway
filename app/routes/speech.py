@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from contextlib import aclosing, suppress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import StreamingResponse
 from starlette import status
+from starlette.types import Receive, Scope, Send
 
 from app import context, errors
 from app.schemas import SpeechCreateRequest, SpeechVoice, SpeechVoicesResponse
 from app.speech.catalog import SpeechModel, Voice
 from app.speech.encoding import FORMATS
-from app.speech.manager import SpeechManager, SpeechRequest
+from app.speech.manager import SpeechManager, SpeechRequest, SpokenAudio
 
 MAXIMUM_TEXT_LENGTH = 4096
 # Clients written for OpenAI send one of these. They get the default voice.
@@ -19,6 +22,24 @@ OPENAI_VOICES = frozenset(
     str.split("alloy ash ballad coral echo fable marin cedar nova onyx sage shimmer verse")
 )
 ANY_LANGUAGE = "auto"
+
+
+class _SpeechResponse(StreamingResponse):
+    def __init__(self, audio: SpokenAudio, media_type: str) -> None:
+        # nginx would otherwise collect the audio before passing it on.
+        super().__init__(audio, media_type=media_type, headers={"X-Accel-Buffering": "no"})
+        self._audio = audio
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async with aclosing(self._audio):
+            await super().__call__(scope, receive, send)
+
+    async def stream_response(self, send: Send) -> None:
+        # Too late for an error response. Leaving the body unfinished makes the
+        # server drop the connection, so the client knows the audio is cut short.
+        with suppress(errors.APIProblem):
+            await super().stream_response(send)
+
 
 router = APIRouter(dependencies=[Depends(context.require_speak)])
 
@@ -47,9 +68,9 @@ async def create_speech(
         speed=body.speed,
     )
     if (body.stream_format or "audio") != "audio":
-        raise _refused("streaming_not_supported", "Only the audio stream format is supported.")
+        raise _refused("streaming_not_supported", "Audio is streamed as it is, not as events.")
     audio = await manager.speak(chosen, request.is_disconnected)
-    return Response(audio, media_type=FORMATS[chosen.response_format].media_type)
+    return _SpeechResponse(audio, FORMATS[chosen.response_format].media_type)
 
 
 @router.get("/v1/audio/voices", response_model=SpeechVoicesResponse)

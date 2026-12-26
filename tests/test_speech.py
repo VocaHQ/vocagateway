@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import subprocess
 import threading
 import wave
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from conftest import FakeEngine, FakeNormalizer
+from conftest import TOKEN, FakeEngine, FakeNormalizer
 from fastapi import FastAPI
 
 from app.config import Settings
@@ -21,6 +22,7 @@ from app.speech.catalog import MARKER_FILE, SUPERTONIC, SpeechModel, Voice
 from app.speech.encoding import FORMATS, encode
 from app.speech.engine import Speech
 from app.speech.manager import IDLE_SECONDS, SpeechManager, SpeechRequest
+from app.speech.pieces import split
 
 SPEECH_PATH = "/v1/audio/speech"
 VOICES_PATH = "/v1/audio/voices"
@@ -29,6 +31,7 @@ RATE = 44_100
 DECODED_RATE = 8000
 ONE_SECOND = Speech(b"\x00\x10" * RATE, RATE)
 WAIT_SECONDS = 5
+NOWHERE = "nothing has this in it"
 
 
 class FakeSpeechEngine:
@@ -36,6 +39,9 @@ class FakeSpeechEngine:
         self.calls: list[tuple[str, str, str | None]] = []
         self.error: Exception | None = None
         self.hold = False
+        # A piece with one of these in it never finishes, or fails.
+        self.hold_on = NOWHERE
+        self.fail_on = NOWHERE
         self.started = threading.Event()
         self.running = 0
         self.most_at_once = 0
@@ -50,8 +56,10 @@ class FakeSpeechEngine:
         self.running += 1
         self.most_at_once = max(self.most_at_once, self.running)
         self.started.set()
-        if self.hold:
+        if self.hold or self.hold_on in text:
             cancelled.wait(WAIT_SECONDS)
+        if self.fail_on in text:
+            self.error = RuntimeError(f"cannot say {text}")
         self.running -= 1
         if self.error is not None:
             raise self.error
@@ -104,6 +112,11 @@ def install(manager: SpeechManager, model: SpeechModel = SUPERTONIC) -> Path:
 
 def request(text: str = "Hello") -> SpeechRequest:
     return SpeechRequest(text, SUPERTONIC.voices[0], None, "wav", 1)
+
+
+async def spoken(manager: SpeechManager, wanted: SpeechRequest) -> bytes:
+    audio = await manager.speak(wanted, still_here)
+    return b"".join([chunk async for chunk in audio])
 
 
 async def still_here() -> bool:
@@ -198,7 +211,7 @@ async def test_a_failure_does_not_repeat_the_text(
 async def test_requests_are_spoken_one_at_a_time(
     manager: SpeechManager, voice_engine: FakeSpeechEngine
 ) -> None:
-    await asyncio.gather(*[manager.speak(request(), still_here) for _ in range(3)])
+    await asyncio.gather(*[spoken(manager, request()) for _ in range(3)])
     assert len(voice_engine.calls) == 3
     assert voice_engine.most_at_once == 1
     assert not manager.busy
@@ -213,7 +226,7 @@ async def test_a_client_that_leaves_stops_the_model(
     assert caught.value.code == "client_disconnected"
     assert voice_engine.running == 0
     voice_engine.hold = False
-    assert await manager.speak(request(), still_here)
+    assert await spoken(manager, request())
 
 
 async def test_a_cancelled_request_waits_for_the_model_to_stop(
@@ -240,7 +253,7 @@ async def test_a_full_line_turns_requests_away(
 
 
 async def test_the_model_is_unloaded_when_idle(manager: SpeechManager) -> None:
-    await manager.speak(request(), still_here)
+    await spoken(manager, request())
     assert manager.loaded
     assert not manager.offload_if_idle()
     later = speech_manager.time.monotonic() + IDLE_SECONDS + 1
@@ -267,6 +280,16 @@ async def test_a_voice_model_can_be_removed(
     assert unknown.status_code == httpx.codes.NOT_FOUND
 
 
+async def two_halves() -> AsyncIterator[Speech]:
+    for _ in range(2):
+        yield Speech(ONE_SECOND.samples[:RATE], RATE)
+
+
+async def encoded_all(response_format: str, speed: float, ffmpeg_binary: str = "ffmpeg") -> bytes:
+    chunks = encode(two_halves(), response_format, speed, ffmpeg_binary)
+    return b"".join([chunk async for chunk in chunks])
+
+
 def decode(encoded: bytes, *input_options: str) -> bytes:
     command = ["ffmpeg", "-v", "error", *input_options, "-i", "pipe:0"]
     command += ["-f", "s16le", "-ar", str(DECODED_RATE), "pipe:1"]
@@ -275,7 +298,7 @@ def decode(encoded: bytes, *input_options: str) -> bytes:
 
 @pytest.mark.parametrize("response_format", FORMATS)
 async def test_every_format_holds_the_whole_recording(response_format: str) -> None:
-    encoded = await encode(ONE_SECOND, response_format, 1)
+    encoded = await encoded_all(response_format, 1)
     raw = ("-f", "s16le", "-ar", "24000", "-ac", "1") if response_format == "pcm" else ()
     decoded = await asyncio.to_thread(decode, encoded, *raw)
     assert len(decoded) / 2 / DECODED_RATE == pytest.approx(1, abs=0.1)
@@ -283,7 +306,7 @@ async def test_every_format_holds_the_whole_recording(response_format: str) -> N
 
 @pytest.mark.parametrize("speed", [0.25, 0.5, 1, 2, 4])
 async def test_speed_changes_the_length(speed: float) -> None:
-    encoded = await encode(ONE_SECOND, "wav", speed)
+    encoded = await encoded_all("wav", speed)
     # The standard library trusts the length in the header, as players do.
     with wave.open(BytesIO(encoded)) as audio:
         assert audio.getnframes() / audio.getframerate() == pytest.approx(1 / speed, rel=0.1)
@@ -291,4 +314,130 @@ async def test_speed_changes_the_length(speed: float) -> None:
 
 async def test_an_encoder_that_fails_is_reported() -> None:
     with pytest.raises(SpeechProcessError):
-        await encode(ONE_SECOND, "wav", 1, ffmpeg_binary="false")
+        await encoded_all("wav", 1, ffmpeg_binary="false")
+
+
+LONG_TEXT = (
+    "The first sentence is long enough to be spoken alone. "
+    "The second one follows it and is a good deal longer than the first one was. "
+    "The third is the last."
+)
+
+
+@pytest.mark.parametrize("response_format", [name for name in FORMATS if name != "wav"])
+async def test_the_first_sound_does_not_wait_for_the_rest(
+    manager: SpeechManager, voice_engine: FakeSpeechEngine, response_format: str
+) -> None:
+    voice_engine.hold_on = "second"
+    wanted = SpeechRequest(LONG_TEXT, SUPERTONIC.voices[0], None, response_format, 1)
+    audio = await asyncio.wait_for(manager.speak(wanted, still_here), WAIT_SECONDS / 2)
+    chunks = aiter(audio)
+    assert await anext(chunks)
+    assert manager.busy
+    await audio.aclose()
+    assert voice_engine.running == 0
+    assert not manager.busy
+
+
+async def test_a_slow_listener_does_not_hold_up_others(manager: SpeechManager) -> None:
+    slow = await manager.speak(request(LONG_TEXT), still_here)
+    assert await asyncio.wait_for(spoken(manager, request()), WAIT_SECONDS)
+    await slow.aclose()
+
+
+async def test_a_failure_part_way_cuts_the_answer_short_without_the_text(
+    speech_app: FastAPI,
+    manager: SpeechManager,
+    voice_engine: FakeSpeechEngine,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    voice_engine.fail_on = "second"
+    sent: list[dict[str, object]] = []
+    body = json.dumps({"input": LONG_TEXT, "response_format": "pcm"}).encode()
+
+    async def receive() -> dict[str, object]:
+        if len(received) == 0:
+            received.append(body)
+            return {"type": "http.request", "body": body, "more_body": False}
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    async def send(message: dict[str, object]) -> None:
+        sent.append(message)
+
+    received: list[bytes] = []
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": SPEECH_PATH,
+        "raw_path": SPEECH_PATH.encode(),
+        "query_string": b"",
+        "headers": [
+            (b"authorization", f"Bearer {TOKEN}".encode()),
+            (b"content-type", b"application/json"),
+        ],
+    }
+    await asyncio.wait_for(speech_app(scope, receive, send), WAIT_SECONDS)  # type: ignore[arg-type]
+    assert sent[0]["status"] == httpx.codes.OK
+    assert sent[1]["body"]
+    # Never finished, so the server drops the connection.
+    assert all(message.get("more_body", True) for message in sent)
+    assert "second" not in caplog.text
+    assert not manager.busy
+
+
+def test_text_is_split_into_a_short_start_and_longer_pieces() -> None:
+    pieces = list(split(LONG_TEXT))
+    assert pieces[0] == "The first sentence is long enough to be spoken alone."
+    assert " ".join(pieces) == LONG_TEXT
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Hi. Yes.", ["Hi. Yes."]),
+        (
+            "Please call the office of Dr. Rao about the results. It is open until five.",
+            ["Please call the office of Dr. Rao about the results.", "It is open until five."],
+        ),
+        (
+            "The total for this order is $20.50 today. Thanks for coming.",
+            ["The total for this order is $20.50 today.", "Thanks for coming."],
+        ),
+        (
+            "नमस्ते, आपकी बैठक आज दोपहर तीन बजे शुरू होगी। कृपया रिपोर्ट लाएँ।",
+            ["नमस्ते, आपकी बैठक आज दोपहर तीन बजे शुरू होगी।", "कृपया रिपोर्ट लाएँ।"],
+        ),
+        (
+            "会議は午後三時に始まりますので、印刷した報告書を必ず持ってきてください。お願いします。",
+            [
+                "会議は午後三時に始まりますので、印刷した報告書を必ず持ってきてください。",
+                "お願いします。",
+            ],
+        ),
+        (
+            "A heading without a full stop in it\nThen the text.",
+            ["A heading without a full stop in it", "Then the text."],
+        ),
+        ("One sentence is all there is to say. ...", ["One sentence is all there is to say."]),
+    ],
+)
+def test_pieces_end_where_a_speaker_would_pause(text: str, expected: list[str]) -> None:
+    assert list(split(text)) == expected
+
+
+def test_text_without_punctuation_is_still_split() -> None:
+    text = ("word " * 800).strip()
+    pieces = list(split(text))
+    assert " ".join(pieces) == text
+    assert max(map(len, pieces)) < 410
+
+
+def test_the_silence_around_a_piece_is_trimmed() -> None:
+    silence = b"\x00\x00" * RATE
+    trimmed = Speech(silence + ONE_SECOND.samples + silence, RATE).trimmed()
+    assert len(trimmed.samples) / 2 / RATE == pytest.approx(1.4, abs=0.01)
+    assert ONE_SECOND.trimmed() == ONE_SECOND

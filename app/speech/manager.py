@@ -15,7 +15,8 @@ from starlette import status
 from app import config, errors, model_manager
 from app.speech.catalog import SPEECH_CATALOG, SpeechModel, Voice
 from app.speech.encoding import encode
-from app.speech.engine import SherpaSpeechEngine, SpeechEngine, runtime_available
+from app.speech.engine import SherpaSpeechEngine, Speech, SpeechEngine, runtime_available
+from app.speech.pieces import split
 
 IDLE_SECONDS = 600
 _DISCONNECT_POLL_SECONDS = 0.25
@@ -31,6 +32,45 @@ class SpeechRequest:
     language: str | None
     response_format: str
     speed: float
+
+
+class SpokenAudio:
+    """Encoded speech, arriving while the model is still speaking."""
+
+    def __init__(self, chunks: asyncio.Queue[bytes | None], work: asyncio.Task[None]) -> None:
+        self._chunks = chunks
+        self._work = work
+        self._first: bytes | None = None
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        chunk = self._first
+        while chunk is not None:
+            yield chunk
+            chunk = await self._chunks.get()
+        await self._work
+
+    async def start(self, disconnected: Disconnected) -> None:
+        """Wait for the first sound, so an early failure can still be an error response."""
+        while not await self._arrived():
+            if await disconnected():
+                raise _gone()
+        if self._first is None:
+            await self._work
+
+    async def aclose(self) -> None:
+        """Stop the model if it is still speaking, and wait until it has."""
+        self._work.cancel()
+        await asyncio.wait((self._work,))
+        if not self._work.cancelled():
+            self._work.exception()
+
+    async def _arrived(self) -> bool:
+        try:
+            async with asyncio.timeout(_DISCONNECT_POLL_SECONDS):
+                self._first = await self._chunks.get()
+        except TimeoutError:
+            return False
+        return True
 
 
 class SpeechManager:
@@ -75,20 +115,17 @@ class SpeechManager:
             )
         return model
 
-    async def speak(self, request: SpeechRequest, disconnected: Disconnected) -> bytes:
+    async def speak(self, request: SpeechRequest, disconnected: Disconnected) -> SpokenAudio:
+        """Start speaking, and return once there is something to play."""
         model = self.require_model()
-        async with self._place_in_line():
-            cancelled = threading.Event()
-            work = asyncio.create_task(self._generate(model, request, cancelled))
-            try:
-                await _until_done_or_gone(work, disconnected)
-            except BaseException:
-                # The model runs in a thread, which cannot be interrupted, only
-                # asked to stop. The turn ends when it really has.
-                cancelled.set()
-                await _settled(work)
-                raise
-            return work.result()
+        chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+        audio = SpokenAudio(chunks, asyncio.create_task(self._produce(model, request, chunks)))
+        try:
+            await audio.start(disconnected)
+        except BaseException:
+            await audio.aclose()
+            raise
+        return audio
 
     def offload_if_idle(self, *, now: float | None = None) -> bool:
         idle = (now or time.monotonic()) - self._last_used
@@ -101,20 +138,20 @@ class SpeechManager:
         self._engine = None
         self._engine_model = None
 
-    async def _generate(
-        self, model: SpeechModel, request: SpeechRequest, cancelled: threading.Event
-    ) -> bytes:
+    async def _produce(
+        self, model: SpeechModel, request: SpeechRequest, chunks: asyncio.Queue[bytes | None]
+    ) -> None:
+        """Fill *chunks*, ending with None.
+
+        The queue has no limit on purpose. Generating is faster than playing, and
+        waiting for a client that plays as it reads would hold up everyone else.
+        The text length bounds how much there can be.
+        """
         try:
-            speech = await asyncio.to_thread(
-                self._loaded(model).speak,
-                request.text,
-                request.voice,
-                request.language,
-                cancelled,
-            )
-            if cancelled.is_set():
-                raise _gone()
-            return await encode(speech, request.response_format, request.speed)
+            async with self._place_in_line():
+                pieces = self._pieces(model, request)
+                async for chunk in encode(pieces, request.response_format, request.speed):
+                    chunks.put_nowait(chunk)
         except (errors.SpeechProcessError, OSError, RuntimeError) as error:
             # The runtime's own message can quote the text, so it stays out.
             raise errors.APIProblem(
@@ -123,6 +160,28 @@ class SpeechManager:
                 "The voice model could not speak this text.",
                 recoverable=True,
             ) from error
+        finally:
+            chunks.put_nowait(None)
+
+    async def _pieces(self, model: SpeechModel, request: SpeechRequest) -> AsyncIterator[Speech]:
+        texts = split(request.text)
+        while text := next(texts, None):
+            yield await self._say(model, request, text)
+
+    async def _say(self, model: SpeechModel, request: SpeechRequest, text: str) -> Speech:
+        cancelled = threading.Event()
+        engine = self._loaded(model)
+        work = asyncio.create_task(
+            asyncio.to_thread(_speak_piece, engine, request, text, cancelled)
+        )
+        try:
+            return await asyncio.shield(work)
+        except asyncio.CancelledError:
+            # The model runs in a thread, which cannot be interrupted, only asked
+            # to stop. The turn ends when it really has.
+            cancelled.set()
+            await _settled(work)
+            raise
 
     def _loaded(self, model: SpeechModel) -> SpeechEngine:
         path = self.models.installed_path(model.id)
@@ -158,19 +217,17 @@ class SpeechManager:
             self._turn.release()
 
 
-async def _until_done_or_gone(work: asyncio.Task[bytes], disconnected: Disconnected) -> None:
+def _speak_piece(
+    engine: SpeechEngine, request: SpeechRequest, text: str, cancelled: threading.Event
+) -> Speech:
+    return engine.speak(text, request.voice, request.language, cancelled).trimmed()
+
+
+async def _settled(work: asyncio.Task[Speech]) -> None:
     while not work.done():
-        await asyncio.wait((work,), timeout=_DISCONNECT_POLL_SECONDS)
-        if not work.done() and await disconnected():
-            raise _gone()
-
-
-async def _settled(work: asyncio.Task[bytes]) -> None:
-    with suppress(asyncio.CancelledError):
-        await asyncio.shield(asyncio.wait((work,)))
-    if not work.done():
-        # This request was cancelled too. Finish the wait before giving up the turn.
-        await asyncio.wait((work,))
+        # Cancelled again while waiting: keep waiting, for the reason above.
+        with suppress(asyncio.CancelledError):
+            await asyncio.wait((work,))
     if not work.cancelled():
         # Read it, or asyncio reports an exception nobody saw.
         work.exception()

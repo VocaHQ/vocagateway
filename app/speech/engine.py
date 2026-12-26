@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import threading
 from array import array
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import util as importlib_util
+from itertools import takewhile
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -17,6 +19,9 @@ from app.speech.catalog import SpeechModel, Voice
 ANY_LANGUAGE = "na"
 _PCM_SCALE = 32_767
 _KEEP_GOING = 1
+_SILENCE_LEVEL = 330
+_LEAD_SECONDS = 0.1
+_TAIL_SECONDS = 0.3
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +30,27 @@ class Speech:
 
     samples: bytes
     sample_rate: int
+
+    def trimmed(self) -> Speech:
+        """Without most of the silence the model puts around every piece.
+
+        Played one after another, untrimmed pieces are about a second apart. What
+        is left adds up to the pause the model makes between sentences itself.
+        """
+        levels = array("h", self.samples)
+        lead = _quiet(levels) - int(_LEAD_SECONDS * self.sample_rate)
+        tail = _quiet(reversed(levels)) - int(_TAIL_SECONDS * self.sample_rate)
+        kept = levels[max(0, lead) : len(levels) - max(0, tail)]
+        return Speech(kept.tobytes(), self.sample_rate)
+
+
+def _quiet(levels: Iterable[int]) -> int:
+    """How many samples pass before the first audible one."""
+    return len(list(takewhile(_is_quiet, levels)))
+
+
+def _is_quiet(level: int) -> bool:
+    return abs(level) <= _SILENCE_LEVEL
 
 
 class SpeechEngine(Protocol):
