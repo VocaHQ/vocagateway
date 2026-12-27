@@ -31,6 +31,9 @@ LANGUAGE_TAG_SEPARATOR = "-"
 # A streaming model writes a word only once it has heard some way past it, so a
 # recording that ends with the speech loses its last word. Longer gains nothing.
 TRAILING_SILENCE_SECONDS = 0.66
+# It also misses a word that begins with the recording, as when someone speaks
+# the moment they press the button.
+LEADING_SILENCE_SECONDS = 0.3
 NEMOTRON_MODEL_KEY = "nemotron-3.5-asr-streaming-0.6b-320ms-int8"
 NEMOTRON_LANGUAGE_TAG = re.compile(r"\s*<([a-z]{2,3}(?:-[A-Z]{2})?)>\s*$")
 NEMOTRON_LANGUAGE_LOCALES = MappingProxyType(
@@ -270,6 +273,8 @@ class _SherpaOnnxStreamAdapter:
         self.detected_language: str | None = None
 
     def add_audio(self, samples: list[float], sample_rate: int) -> None:
+        if not self._sample_rate:
+            _add_silence(self._stream, sample_rate, LEADING_SILENCE_SECONDS)
         self._sample_rate = sample_rate
         self._stream.accept_waveform(sample_rate, samples)
         self._drain()
@@ -611,13 +616,16 @@ class _LanguagePolicy:
     timestamps: bool = False
 
 
-def _timed_outcome(text: str, reported: Any, policy: _LanguagePolicy) -> EngineTranscription:
+def _timed_outcome(
+    text: str, reported: Any, policy: _LanguagePolicy, *, lead: float = 0
+) -> EngineTranscription:
+    """The transcript with its segments, timed from *lead* seconds into the audio."""
     if not policy.timestamps:
         return EngineTranscription(text)
     segments = segments_from_pieces(
         text,
         list(getattr(reported, "tokens", ())),
-        list(getattr(reported, "timestamps", ())),
+        [max(0, start - lead) for start in getattr(reported, "timestamps", ())],
         list(getattr(reported, "durations", ())),
     )
     return EngineTranscription(text, segments=segments)
@@ -643,11 +651,15 @@ def _decode_wave(recognizer: Any, audio_path: Path, policy: _LanguagePolicy) -> 
     return _timed_outcome(str(reported.text).strip(), reported, policy)
 
 
-def _finish_stream(stream: Any, sample_rate: int) -> None:
-    """End a stream with enough silence for its last word to be written."""
-    silence = list(map(float, bytes(int(sample_rate * TRAILING_SILENCE_SECONDS))))
+def _add_silence(stream: Any, sample_rate: int, seconds: float) -> None:
+    silence = list(map(float, bytes(int(sample_rate * seconds))))
     if silence:
         stream.accept_waveform(sample_rate, silence)
+
+
+def _finish_stream(stream: Any, sample_rate: int) -> None:
+    """End a stream with enough silence for its last word to be written."""
+    _add_silence(stream, sample_rate, TRAILING_SILENCE_SECONDS)
     stream.input_finished()
 
 
@@ -657,6 +669,7 @@ def _decode_wave_online(
     sample_rate, floats = _read_wave_samples(audio_path)
     stream = recognizer.create_stream()
     _set_stream_language(stream, policy.language, preserve_locale=policy.preserve_locale)
+    _add_silence(stream, sample_rate, LEADING_SILENCE_SECONDS)
     stream.accept_waveform(sample_rate, floats)
     _finish_stream(stream, sample_rate)
     while recognizer.is_ready(stream):
@@ -666,7 +679,8 @@ def _decode_wave_online(
         text = _strip_language_tag(text)
     if not policy.timestamps:
         return EngineTranscription(text)
-    return _timed_outcome(text, recognizer.get_result_all(stream), policy)
+    reported = recognizer.get_result_all(stream)
+    return _timed_outcome(text, reported, policy, lead=LEADING_SILENCE_SECONDS)
 
 
 async def _run_sherpa_inference(
