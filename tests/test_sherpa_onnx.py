@@ -13,12 +13,14 @@ from app.catalog import DEFAULT_CATALOG, CatalogModel
 from app.errors import EngineUnavailableError, LanguageUnsupportedError
 from app.models.base import EngineTranscription, TranscriptionOptions
 from app.models.sherpa_onnx import (
+    LEADING_SILENCE_SECONDS,
     TRAILING_SILENCE_SECONDS,
     SherpaOnnxEngine,
     _LanguagePolicy,
     _set_stream_language,
     _SherpaOnnxStreamAdapter,
     _SherpaRecognizerBuilder,
+    _timed_outcome,
 )
 
 NORMALIZED_SAMPLE_RATE_HZ = 16_000
@@ -475,11 +477,25 @@ def test_decode_wave_online_reads_result_fr_a(tmp_path: Path) -> None:
 
     assert text.text == "final streaming text"
     assert recognizer.stream.finished is True
-    # The recording, then the silence without which the last word is lost.
-    recording, silence = recognizer.stream.waveforms
-    assert recording[0] == silence[0]
-    assert len(silence[1]) == int(silence[0] * TRAILING_SILENCE_SECONDS)
-    assert not any(silence[1])
+    # Without silence on both sides the first and the last word are lost.
+    lead, recording, tail = recognizer.stream.waveforms
+    assert lead[0] == recording[0] == tail[0]
+    assert len(lead[1]) == int(lead[0] * LEADING_SILENCE_SECONDS)
+    assert len(tail[1]) == int(tail[0] * TRAILING_SILENCE_SECONDS)
+    assert not any(lead[1]) and not any(tail[1])
+
+
+def test_segments_are_timed_from_the_recording_not_the_silence() -> None:
+    reported = types.SimpleNamespace(
+        tokens=[" Good", " morning."], timestamps=[LEADING_SILENCE_SECONDS - 0.1, 1.3]
+    )
+    policy = _LanguagePolicy(timestamps=True)
+
+    outcome = _timed_outcome("Good morning.", reported, policy, lead=LEADING_SILENCE_SECONDS)
+
+    # A word the model placed inside the silence starts with the recording.
+    assert outcome.segments[0].start == 0
+    assert outcome.segments[-1].end == pytest.approx(1.4)
 
 
 def test_decode_wave_online_sets_optional_language_option(tmp_path: Path) -> None:
@@ -628,6 +644,19 @@ def test_live_audio_ends_with_silence_for_the_last_word() -> None:
     assert rate == NORMALIZED_SAMPLE_RATE_HZ
     assert len(silence) == int(rate * TRAILING_SILENCE_SECONDS)
     assert not any(silence)
+
+
+def test_live_audio_starts_with_silence_only_once() -> None:
+    stream = _FakeOnlineStream()
+    adapter = _SherpaOnnxStreamAdapter(_FakeOnlineRecognizer(), stream)
+
+    adapter.add_audio([0.1], NORMALIZED_SAMPLE_RATE_HZ)
+    adapter.add_audio([0.2], NORMALIZED_SAMPLE_RATE_HZ)
+
+    lead, *recording = stream.waveforms
+    assert len(lead[1]) == int(lead[0] * LEADING_SILENCE_SECONDS)
+    assert not any(lead[1])
+    assert [samples for _, samples in recording] == [[0.1], [0.2]]
 
 
 def test_a_stream_without_audio_can_be_stopped() -> None:
