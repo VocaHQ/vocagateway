@@ -24,6 +24,7 @@ ARG ACCEL=cpu
 ARG WHISPER_CPP_VERSION=v1.9.1
 ARG LLAMA_CPP_VERSION=v0.4.0
 ARG UV_VERSION=0.8.0
+ARG RUST_VERSION=1.101
 ARG NODE_VERSION=24
 ARG PYTHON_VERSION=3.12
 # The CPU builder and its runtime must share a Debian release. The ARM variant
@@ -248,6 +249,17 @@ RUN set -eu; \
       esac; \
     done
 
+# ---------------------------------------------------------------------------
+# tinyasr — a CPU speech engine, the same for all three accelerators.
+# ---------------------------------------------------------------------------
+# Built on bookworm although the CPU runtime is trixie: a library linked against
+# an older glibc loads on a newer one, and the Ubuntu runtimes are older than
+# trixie. It picks its SIMD kernels when it runs, so the image stays portable.
+
+FROM rust:${RUST_VERSION}-bookworm AS tinyasr-builder
+COPY scripts/build_tinyasr.py /build_tinyasr.py
+RUN python3 /build_tinyasr.py --output /out
+
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
 # ---------------------------------------------------------------------------
@@ -315,6 +327,7 @@ ARG ACCEL
 COPY --from=uv /uv /uvx /bin/
 COPY --from=whisper-builder /out/bin/ /usr/local/bin/
 COPY --from=whisper-builder /out/lib/ /usr/local/lib/
+COPY --from=tinyasr-builder /out/ /usr/local/lib/
 # The cleanup runtime stays in its own prefix, off the loader path: see the
 # llama-builder stage for why two ggml builds must not share one lib directory.
 COPY --from=llama-builder /out/ /opt/llama/
@@ -354,7 +367,8 @@ RUN set -eu; \
         echo "unresolved library for ${object}" >&2; exit 1; \
       fi; \
     done; \
-    /opt/llama/bin/llama-server --version
+    /opt/llama/bin/llama-server --version; \
+    python -c "import ctypes; ctypes.CDLL('/usr/local/lib/libtinyasr.so').tinyasr_version()"
 
 WORKDIR /app
 # The uv cache lives on a build cache mount rather than inside the layer: the
@@ -392,6 +406,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     VOCAGATEWAY_TOKEN_SOURCE_FILE=/run/secrets/vocagateway_token \
     VOCAGATEWAY_WHISPER_BINARY=/usr/local/bin/whisper-cli \
     VOCAGATEWAY_CLEANUP_BINARY=/opt/llama/bin/llama-server \
+    VOCAGATEWAY_TINYASR_LIBRARY=/usr/local/lib/libtinyasr.so \
     VOCAGATEWAY_ENGINE=auto
 
 # OPENBLAS_NUM_THREADS is deliberately not set here. It looks like it should be:

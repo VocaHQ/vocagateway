@@ -670,6 +670,8 @@ class ModelManager:
             ]
             if missing_on_disk:
                 raise RuntimeError(_missing_model_files_message(missing_on_disk))
+            # After the digests were checked, so only reviewed bytes are unpacked.
+            await asyncio.to_thread(model.unpack, partial_dir)
             final_dir.parent.mkdir(parents=True, exist_ok=True)
             _remove_tree(final_dir)
             partial_dir.replace(final_dir)

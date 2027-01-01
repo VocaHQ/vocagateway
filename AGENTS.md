@@ -45,8 +45,9 @@ Rules:
 | --- | --- |
 | `app/` | FastAPI package (`create_app` in `app/main.py`) |
 | `app/routes/` | HTTP and `/v1/stream` WebSocket |
-| `app/models/` | Engine adapters (sherpa-onnx, faster-whisper, Moonshine, whisper.cpp, MLX, WhisperKit, VocaMac, Handy) |
+| `app/models/` | Engine adapters (sherpa-onnx, faster-whisper, Moonshine, TinyASR, whisper.cpp, MLX, WhisperKit, VocaMac, Handy) |
 | `app/catalog.py` / `app/model_pins.json` | Downloadable models and SHA-256 pins |
+| `app/tinyasr_files.py` | The TinyASR model files and their languages, from upstream's `models.json`. The library they need is built by `scripts/build_tinyasr.py` at a pinned commit; move that commit, `REQUIRED_VERSION` in `app/models/tinyasr_native.py` and the pins together |
 | `app/model_vendors.py` | Which organisation published each model family, named on its card. Hand-mapped: the download URL names the converter, not the lab. Tests hold it to the catalog |
 | `ui/` | Authenticated admin UI: Next.js, exported to `app/webui/dist/` (git-ignored) by `just ui` |
 | `app/webui/` | Files served at `/assets`: icons, the theme script, Swagger UI, and the built admin UI in `dist/`. Without `dist/`, `/` answers `503` with build instructions |
@@ -124,9 +125,9 @@ to the public internet.** HTTP is trusted LAN / VPN only.
 
 | Mode | Engines | Notes |
 | --- | --- | --- |
-| Native macOS | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp` | Best on Apple silicon |
-| Native Linux | sherpa-onnx INT8, faster-whisper, Moonshine, optional `whisper.cpp` | No Apple extra |
-| Docker Compose | sherpa-onnx INT8, faster-whisper INT8, Moonshine, `whisper.cpp` | Linux `amd64`/`arm64` images |
+| Native macOS | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp`, optional TinyASR | Best on Apple silicon |
+| Native Linux | sherpa-onnx INT8, faster-whisper, Moonshine, optional `whisper.cpp` and TinyASR | No Apple extra |
+| Docker Compose | sherpa-onnx INT8, faster-whisper INT8, Moonshine, `whisper.cpp`, TinyASR | Linux `amd64`/`arm64` images |
 
 Docker Desktop cannot use macOS MLX / WhisperKit / Core ML. Host-only engines
 (`vocamac`, `handy`, `mlx-audio`, `whisperkit`) are hidden in the WebUI on Linux
@@ -178,8 +179,8 @@ behind a reverse proxy at a **domain root**, not a subpath.
 | Workflow | When | What |
 | --- | --- | --- |
 | `quality.yml` | `app/`, `ui/`, `tests/`, `scripts/`, `pyproject.toml`, `uv.lock`, `compose.yaml` | ffmpeg, ruff, format `--check`, flake8 WPS on `app` and `tests`, `mypy app`, pytest, compose config; separate jobs build, type-check and test `ui/`, and audit both lockfiles |
-| `container.yml` | `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU image, CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
-| `container-gpu.yml` | `Dockerfile`, `.dockerignore`, workflow + weekly | `docker buildx` CUDA (one representative architecture) and Vulkan images, build only |
+| `container.yml` | `Dockerfile`, `.dockerignore`, `scripts/build_tinyasr.py`, `compose.yaml`, `compose.prod.yaml`, `pyproject.toml`, `uv.lock`, workflow | `docker buildx` CPU image, CPU backend/runtime smoke test, cleanup-runtime device listing, Compose config for every profile and the deployment file |
+| `container-gpu.yml` | `Dockerfile`, `.dockerignore`, `scripts/build_tinyasr.py`, workflow + weekly | `docker buildx` CUDA (one representative architecture) and Vulkan images, build only |
 | `release.yml` | A published GitHub release, or `workflow_dispatch` | Builds the CPU image on native amd64 and arm64 runners, pushes by digest, smoke-tests the amd64 digest, then assembles one manifest list per tag and copies it to GHCR. Needs the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets |
 | `verify-model-pins.yml` | pin/catalog/harvester paths + weekly | `scripts/verify-model-pins.py` |
 | `deploy-pages.yml` | `web/**` on `main` | GitHub Pages |

@@ -612,6 +612,7 @@ class ConfigResponse(BaseModel):
     moonshine_language: str = "en"
     sherpa_model: str | None = None
     mlx_audio_model: str | None = None
+    tinyasr_model: str | None = None
     compute_device: str = AUTO_ENGINE
     compute_type: str = AUTO_ENGINE
     cpu_threads: int = 0
@@ -633,6 +634,7 @@ class ConfigUpdateRequest(BaseModel):
         "moonshine",
         "sherpa-onnx",
         "mlx-audio",
+        "tinyasr",
     ]
     compute_device: Literal["auto", "cpu", "cuda"] = cast(Literal["auto"], AUTO_ENGINE)
     compute_type: Literal["auto", "int8", "int8_float16", "float16", "float32"] = cast(

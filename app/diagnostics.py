@@ -35,7 +35,7 @@ def build_diagnostics_bundle(
 ) -> DiagnosticsBundle:
     # whisper_model/whisperkit_model/faster_whisper_model hold absolute
     # filesystem paths (set from `str(path)` in EngineManager.select_model),
-    # unlike moonshine_model/sherpa_model/mlx_audio_model, which are opaque
+    # unlike moonshine_model/sherpa_model/mlx_audio_model/tinyasr_model, which are opaque
     # catalog ids — redact only the fields that can actually contain one.
     redacted_config = config.model_copy(
         update={

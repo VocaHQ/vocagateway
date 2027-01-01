@@ -19,6 +19,7 @@ from app.models import (
     vocamac,
     whisper_cpp,
 )
+from app.models.tinyasr import TinyAsrEngine
 from app.models.whisperkit import WhisperKitEngine
 
 _log = get_logger("models")
@@ -33,6 +34,7 @@ _MODEL_ATTRS = MappingProxyType(
         catalog.ENGINE_MLX_AUDIO: "mlx_audio_model",
         catalog.ENGINE_WHISPERKIT: "whisperkit_model",
         catalog.ENGINE_FASTER_WHISPER: "faster_whisper_model",
+        catalog.ENGINE_TINYASR: "tinyasr_model",
     }
 )
 # Every engine that remembers a chosen model, including whisper.cpp's default
@@ -138,6 +140,15 @@ class _ModelPathResolver:
             batch_model=twin_model,
         )
 
+    def tinyasr_engine(self, rc: runtime_config.RuntimeConfig) -> TinyAsrEngine:
+        root, model = self.catalog_selection(rc.tinyasr_model, catalog.ENGINE_TINYASR)
+        return TinyAsrEngine(
+            root,
+            model,
+            library_path=self.settings.resolved_tinyasr_library(),
+            cpu_threads=rc.cpu_threads,
+        )
+
     def batch_twin(
         self, model: catalog.CatalogModel | None
     ) -> tuple[Path | None, catalog.CatalogModel | None]:
@@ -174,7 +185,7 @@ class _ModelPathResolver:
             rc.moonshine_language = cat_model.language_code or "en"
             return
         rc.engine = prefix if prefix in runtime_config.VALID_ENGINES else catalog.ENGINE_WHISPER_CPP
-        named = {catalog.ENGINE_SHERPA_ONNX, catalog.ENGINE_MLX_AUDIO}
+        named = {catalog.ENGINE_SHERPA_ONNX, catalog.ENGINE_MLX_AUDIO, catalog.ENGINE_TINYASR}
         model_ref = model_id if prefix in named else path_str
         setattr(rc, _MODEL_ATTRS.get(prefix, "whisper_model"), model_ref)
 
@@ -201,6 +212,10 @@ class _ModelPathResolver:
             changed = True
         if model_id == rc.mlx_audio_model and rc.engine == catalog.ENGINE_MLX_AUDIO:
             rc.mlx_audio_model = None
+            rc.engine = runtime_config.AUTO_ENGINE
+            changed = True
+        if model_id == rc.tinyasr_model and rc.engine == catalog.ENGINE_TINYASR:
+            rc.tinyasr_model = None
             rc.engine = runtime_config.AUTO_ENGINE
             changed = True
         return changed
@@ -266,6 +281,8 @@ class _EngineBuilder:
             engine_name = rc.engine or runtime_config.AUTO_ENGINE
         if engine_name == runtime_config.AUTO_ENGINE:
             return self.resolver.resolve_auto(rc)
+        if engine_name == catalog.ENGINE_TINYASR:
+            return self.resolver.tinyasr_engine(rc)
         return self._build_named(engine_name, rc)
 
     def validate(self, engine: str, device: str, compute_type: str, cpu_threads: int) -> None:
@@ -406,6 +423,7 @@ def _engine_signature(rc: runtime_config.RuntimeConfig) -> str:
         rc.faster_whisper_model,
         rc.sherpa_model,
         rc.mlx_audio_model,
+        rc.tinyasr_model,
         rc.moonshine_model,
         rc.moonshine_language,
     )

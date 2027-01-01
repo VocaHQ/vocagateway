@@ -79,7 +79,7 @@ The app decides the address and port itself, so `VOCAGATEWAY_BIND_HOST` and
 | Windows x64 | yes | yes | yes | — |
 | Linux x64, arm64 | yes | yes | yes | — |
 
-`whisper.cpp`, WhisperKit and the `llama-server` used by
+`whisper.cpp`, WhisperKit, the TinyASR library and the `llama-server` used by
 [transcript cleanup](cleanup.md) are not bundled. The gateway uses them if they
 are installed. On macOS it also looks in Homebrew's folders.
 

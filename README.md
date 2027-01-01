@@ -91,15 +91,15 @@ Longer form ([docs index](docs/)): [deployment.md](docs/deployment.md)
 (operations, backup, Compose profiles) · [configuration.md](docs/configuration.md) (paths, environment
 variables, pairing payload) · [tailscale.md](docs/tailscale.md) (private HTTPS)
 · [troubleshooting.md](docs/troubleshooting.md) (what to check when it breaks)
-· [models.md](docs/models.md) (all 85 models and 115 languages)
+· [models.md](docs/models.md) (all 122 models and 116 languages)
 
 ## Deployment summary
 
 | Mode | Engines | Recommended use |
 | --- | --- | --- |
-| Native macOS | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp` | Best performance on Apple silicon |
-| Native Linux | sherpa-onnx INT8, faster-whisper, Moonshine, optional `whisper.cpp` | Linux desktop or home server without Docker |
-| Docker Compose | sherpa-onnx INT8, faster-whisper INT8, Moonshine, `whisper.cpp` | Reproducible Linux `amd64`/`arm64` images |
+| Native macOS | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp`, optional TinyASR | Best performance on Apple silicon |
+| Native Linux | sherpa-onnx INT8, faster-whisper, Moonshine, optional `whisper.cpp` and TinyASR | Linux desktop or home server without Docker |
+| Docker Compose | sherpa-onnx INT8, faster-whisper INT8, Moonshine, `whisper.cpp`, TinyASR | Reproducible Linux `amd64`/`arm64` images |
 
 Native MLX Audio and WhisperKit are the accelerated choices on Apple silicon.
 Docker Desktop runs the portable Linux image in a VM, so it cannot use the
@@ -473,8 +473,8 @@ covers 25 European languages. The English-only v2 spends all of its capacity on
 English and transcribes it more accurately. Pick v2 if you dictate only in
 English.
 
-Full per-model language coverage (all 85 models, and a reverse index from each
-of the 115 languages to the models that cover it) is in
+Full per-model language coverage (all 122 models, and a reverse index from each
+of the 116 languages to the models that cover it) is in
 [models.md](docs/models.md). The WebUI Models tab shows the same per card, with
 a language filter.
 
@@ -729,6 +729,19 @@ request and automatically used by the batch API if streaming is unavailable or
 interrupted. Streaming support is negotiated on that socket to avoid an extra
 network round trip before every recording.
 
+Every [TinyASR](https://github.com/dkaraush/tinyasr) model streams too. These are
+Telegram's INT4 models: about 40 MB to download and roughly 120 MB in memory for
+each group of one to seven languages, 74 in all. When the recording ends, the gateway
+transcribes it again as a whole, which is more accurate than the live text. With
+**Automatic**, the model's own languages are told apart by ear, so live text
+appears after about a second and a half. The engine is a Rust library without
+published binaries. The container image includes it. A native install builds it
+once, with git and [Rust](https://rustup.rs) installed:
+
+```sh
+python3 scripts/build_tinyasr.py
+```
+
 Every other model (the remaining Moonshine tiers, WhisperKit, faster-whisper,
 and every other sherpa-onnx model above) uses its fast batch path after
 recording. The server returns a structured unsupported response for those, so
@@ -831,11 +844,12 @@ uv run vocagateway
 | `VOCAGATEWAY_DATA_DIR` | `~/.local/share/vocagateway` | `/data` | Sessions and application data |
 | `VOCAGATEWAY_MODELS_DIR` | `~/.local/share/vocagateway/models` | `/data/models` | Downloaded models |
 | `VOCAGATEWAY_CONFIG_FILE` | `~/.config/vocagateway/config.json` | `/data/config/config.json` | WebUI engine/model choice |
-| `VOCAGATEWAY_ENGINE` | `auto` | `auto` | `auto`, `vocamac`, `handy`, `mlx-audio`, `whisperkit`, `sherpa-onnx`, `faster-whisper`, `moonshine`, or `whisper.cpp` |
+| `VOCAGATEWAY_ENGINE` | `auto` | `auto` | `auto`, `vocamac`, `handy`, `mlx-audio`, `whisperkit`, `sherpa-onnx`, `faster-whisper`, `moonshine`, `tinyasr`, or `whisper.cpp` |
 | `VOCAGATEWAY_WHISPER_BINARY` | `/opt/homebrew/bin/whisper-cli` | `/usr/local/bin/whisper-cli` | `whisper.cpp` executable |
 | `VOCAGATEWAY_WHISPER_MODEL` | `~/.local/share/whisper.cpp/models/ggml-base.en.bin` | same, and normally absent | Fallback `whisper.cpp` model used only when no model is selected in the WebUI |
 | `VOCAGATEWAY_WHISPER_SERVER_BINARY` | the `whisper-server` beside `whisper-cli`, else `PATH` | `/usr/local/bin/whisper-server` | Resident `whisper.cpp` worker; unset is normal, and a missing binary falls back to one `whisper-cli` run per request |
 | `VOCAGATEWAY_WHISPER_DECODER_PRESET` | `quality` | `quality` | `quality` keeps the narrowed beam search; `fast` decodes greedily — cheaper on a CPU-only host, and worth a WER comparison on your own audio before you keep it |
+| `VOCAGATEWAY_TINYASR_LIBRARY` | `~/.local/share/vocagateway/lib/libtinyasr.so` (`.dylib` on macOS) | `/usr/local/lib/libtinyasr.so` | The tinyasr shared library, built by `scripts/build_tinyasr.py` |
 | `VOCAGATEWAY_WHISPERKIT_BINARY` | `whisperkit-cli` | unavailable | Standalone WhisperKit executable and legacy VocaMac fallback |
 | `VOCAGATEWAY_VOCAMAC_APP` | `/Applications/VocaMac.app` | unavailable | Optional VocaMac app bundle |
 | `VOCAGATEWAY_VOCAMAC_MODEL` | unset | unset | Pin a VocaMac model instead of following the app's choice |
@@ -844,7 +858,7 @@ uv run vocagateway
 | `VOCAGATEWAY_HANDY_FALLBACK_MODEL` | `handy-computer/whisper-base-gguf/whisper-base-Q8_0.gguf` | unavailable | Model used when the pinned Handy model is missing |
 | `VOCAGATEWAY_RETENTION_HOURS` | `24` | `24` | Failed-session retry retention |
 | `VOCAGATEWAY_DELETE_SUCCESSFUL_AUDIO` | `true` | `true` | Delete source/normalized audio after success |
-| `VOCAGATEWAY_MAX_CONCURRENT_TRANSCRIPTIONS` | `2` | `2` | Decode cap. The loaded engine may be tighter (1 for Whisper/MLX/sherpa/Moonshine) |
+| `VOCAGATEWAY_MAX_CONCURRENT_TRANSCRIPTIONS` | `2` | `2` | Decode cap. The loaded engine may be tighter (1 for Whisper/MLX/sherpa/Moonshine/TinyASR) |
 | `VOCAGATEWAY_MAX_QUEUED_TRANSCRIPTIONS` | `16` | `16` | How many requests may wait for a decode slot. `0` rejects immediately when busy |
 | `VOCAGATEWAY_TRANSCRIPTION_QUEUE_TIMEOUT_SECONDS` | `300` | `300` | How long a request may wait before its decode starts, counted from arrival and including FFmpeg, before `503 engine_overloaded` |
 | `VOCAGATEWAY_MAX_DURATION_SECONDS` | `300` | `300` | Longest recording accepted, uploaded or streamed. Range 10–600, so it always fits the 25 MiB upload ceiling for the apps' 16 kHz WAV. Reported to clients in `GET /health` |
@@ -1030,7 +1044,7 @@ old URL.
   [Stamping the build commit](#stamping-the-build-commit).
 
 Engine probes are cached for five seconds. sherpa-onnx, MLX Audio,
-`faster-whisper`, and Moonshine load their selected model once and keep it
+`faster-whisper`, Moonshine, and TinyASR load their selected model once and keep it
 resident. WhisperKit warmup starts its managed loopback service and keeps the
 Core ML model resident there. `whisper.cpp` does the same when the build ships
 `whisper-server`: warmup prefetches the model file and then starts a private

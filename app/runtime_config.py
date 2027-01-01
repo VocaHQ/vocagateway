@@ -18,6 +18,7 @@ VALID_ENGINES = (
     "moonshine",
     "sherpa-onnx",
     "mlx-audio",
+    "tinyasr",
 )
 MAXIMUM_CPU_THREADS = 256
 ENGINE_FIELD = "engine"
@@ -65,6 +66,7 @@ class RuntimeConfig:
     moonshine_language: str = "en"
     sherpa_model: str | None = None
     mlx_audio_model: str | None = None
+    tinyasr_model: str | None = None
     compute_device: str = AUTO_ENGINE
     compute_type: str = AUTO_ENGINE
     cpu_threads: int = 0
@@ -111,6 +113,7 @@ class RuntimeConfig:
             "moonshine_language": self.moonshine_language,
             "sherpa_model": self.sherpa_model,
             "mlx_audio_model": self.mlx_audio_model,
+            "tinyasr_model": self.tinyasr_model,
             "compute_device": self.compute_device,
             "compute_type": self.compute_type,
             "cpu_threads": self.cpu_threads,
@@ -164,6 +167,7 @@ def _parse_model_fields(payload: dict[str, Any]) -> dict[str, Any]:
         "moonshine_language": resolved_lang,
         "sherpa_model": _optional_str(payload.get("sherpa_model")),
         "mlx_audio_model": _optional_str(payload.get("mlx_audio_model")),
+        "tinyasr_model": _optional_str(payload.get("tinyasr_model")),
     }
 
 

@@ -25,7 +25,7 @@ what to choose, how to keep it running, and how the phone reaches it.
 | Consideration | Native macOS | Native Linux | Docker Compose |
 | --- | --- | --- | --- |
 | Recommended host | Apple silicon Mac | Linux desktop or home server | Linux `amd64`/`arm64` when you want an image |
-| Engines | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp` | sherpa-onnx, faster-whisper, Moonshine, optional `whisper.cpp` | sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp` |
+| Engines | MLX Audio, WhisperKit, VocaMac, Handy, sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp`, optional TinyASR | sherpa-onnx, faster-whisper, Moonshine, optional `whisper.cpp` and TinyASR | sherpa-onnx, faster-whisper, Moonshine, `whisper.cpp`, TinyASR |
 | Acceleration | Apple-native MLX and WhisperKit/Core ML paths | Host CPU (Python wheels); CUDA via Docker profiles | Runtime-dispatched CPU backends; CUDA or Vulkan profiles |
 | Performance | Recommended on Mac; no Linux VM | No container overhead on Linux | Slightly more isolation cost; strong for CUDA images |
 | Portability | macOS LaunchAgent | systemd user unit | Reproducible across supported Linux architectures |
@@ -67,6 +67,7 @@ Python packages in `pyproject.toml` / `uv.lock` are installed by `uv sync` or
 | `whisper-cli` | Selecting `whisper.cpp` | Homebrew `whisper-cpp`, or an upstream native build |
 | `whisper-server` | Keeping `whisper.cpp` resident | Same whisper.cpp build as `whisper-cli`; optional fallback to CLI |
 | `whisperkit-cli` | Standalone WhisperKit on macOS | `brew install whisperkit-cli` |
+| `libtinyasr` | TinyASR models on a **native** install | `python3 scripts/build_tinyasr.py`, which needs git and [Rust](https://rustup.rs). Run it again after an update that changes the script. The container builds its own |
 | `llama-server` | Transcript cleanup on a **native** install | `brew install llama.cpp`, or an upstream build named by `VOCAGATEWAY_CLEANUP_BINARY`. The container builds its own |
 
 Run `just doctor` to check the host tools.

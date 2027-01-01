@@ -269,6 +269,7 @@ async def test_status_reports_system_and_setup(
     assert {dependency["name"] for dependency in payload["dependencies"]} == {
         "FFmpeg",
         "whisper.cpp CLI",
+        "TinyASR library",
         "WhisperKit CLI",
         "Handy app",
         "VocaMac app",
@@ -513,11 +514,14 @@ def test_language_filter_answers_which_mode_f8f45() -> None:
     assert any(entry.engine == "moonshine" for entry in english)
 
     # Odia is real but Whisper-less. Dolphin covers it only by guessing the
-    # language; the one model that can be held to Odia is its IndicConformer.
+    # language; only its IndicConformer and TinyASR can be held to Odia.
     odia = [entry for entry in entries if _model_covers(entry, "or")]
     pinnable = [entry.id for entry in odia if not entry.detects_language_automatically]
     assert any("dolphin" in entry.id for entry in odia)
-    assert pinnable == ["sherpa-onnx:indicconformer-or-ctc-int8"]
+    assert set(pinnable) == {
+        "sherpa-onnx:indicconformer-or-ctc-int8",
+        "tinyasr:gu-bn-pa-si-or-as",
+    }
 
 
 def test_multi_select_filters_combine_with_and_or() -> None:

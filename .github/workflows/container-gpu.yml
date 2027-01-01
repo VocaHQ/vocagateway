@@ -15,6 +15,7 @@ on:
     paths: &gpu-paths
       - 'Dockerfile'
       - '.dockerignore'
+      - 'scripts/build_tinyasr.py'
       - '.github/workflows/container-gpu.yml'
   pull_request:
     branches: [main]
