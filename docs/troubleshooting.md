@@ -167,8 +167,8 @@ with `uv sync --extra engines --extra apple`; it is unavailable inside Docker.
 The models run on a library that a native install builds itself. Install git and
 [Rust](https://rustup.rs), then run `python3 scripts/build_tinyasr.py` and select
 the model again. If the message says the library's version is too old, run the
-script again: an update to the models needed a newer one. The desktop app does
-not include the library yet.
+script again: an update to the models needed a newer one. The desktop app and
+the container include the library.
 
 ## Linux transcription is still slow
 

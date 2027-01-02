@@ -85,6 +85,8 @@ def main() -> int:
         checkout = Path(folder)
         fetch(checkout)
         installed = install(build(checkout), args.output)
+        # Its license asks that every copy of the library comes with the text.
+        shutil.copyfile(checkout / "LICENSE", args.output / "tinyasr.LICENSE")
     print(f"Installed {installed}")
     return 0
 

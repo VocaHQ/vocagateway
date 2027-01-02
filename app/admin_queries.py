@@ -135,7 +135,7 @@ class _EngineRuntimes:
                     name="TinyASR library",
                     available=tinyasr_library.is_file(),
                     path=str(tinyasr_library) if tinyasr_library.is_file() else None,
-                    install_hint="Included in Docker, or run scripts/build_tinyasr.py (needs Rust)",
+                    install_hint="Included in Docker and the app, or run scripts/build_tinyasr.py",
                 ),
             ),
         ]
