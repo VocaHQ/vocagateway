@@ -23,8 +23,8 @@ build has been run outside CI so far.
 | `desktop/server/` | The gateway itself, `app/` unchanged, packed by PyInstaller with Python, the speech engines and FFmpeg |
 | `desktop/status/` | The page shown while the gateway starts, or when it cannot |
 
-The speech engines are native code (sherpa-onnx, CTranslate2, Moonshine, and
-MLX on Apple silicon), so packing the gateway does not change how fast it
+The speech engines are native code (sherpa-onnx, CTranslate2, Moonshine, TinyASR,
+and MLX on Apple silicon), so packing the gateway does not change how fast it
 transcribes.
 
 The shell starts the packaged server and waits for it to report its address and
@@ -73,19 +73,19 @@ The app decides the address and port itself, so `VOCAGATEWAY_BIND_HOST` and
 
 ## Engines
 
-| | sherpa-onnx | faster-whisper | Moonshine | MLX Audio |
-| --- | --- | --- | --- | --- |
-| macOS, Apple silicon | yes | yes | yes | yes |
-| Windows x64 | yes | yes | yes | — |
-| Linux x64, arm64 | yes | yes | yes | — |
+| | sherpa-onnx | faster-whisper | Moonshine | TinyASR | MLX Audio |
+| --- | --- | --- | --- | --- | --- |
+| macOS, Apple silicon | yes | yes | yes | yes | yes |
+| Windows x64 | yes | yes | yes | yes | — |
+| Linux x64, arm64 | yes | yes | yes | yes | — |
 
-`whisper.cpp`, WhisperKit, the TinyASR library and the `llama-server` used by
+`whisper.cpp`, WhisperKit and the `llama-server` used by
 [transcript cleanup](cleanup.md) are not bundled. The gateway uses them if they
 are installed. On macOS it also looks in Homebrew's folders.
 
 ## Building it
 
-You need [uv](https://docs.astral.sh/uv/), Node 22.18 or later, Rust, and
+You need git, [uv](https://docs.astral.sh/uv/), Node 22.18 or later, Rust, and
 [Tauri's system packages](https://tauri.app/start/prerequisites/). Each system
 builds its own installer; there is no cross-building.
 
@@ -98,8 +98,8 @@ npm run build    # installers, in desktop/src-tauri/target/release/bundle
 ```
 
 Run `npm run server` again after changing `app/` or `ui/`. It builds the web
-interface first, and ends with a self-test that fails if that, an engine or
-FFmpeg is missing. `server/smoke.py` starts and stops the
+interface and the TinyASR library first, and ends with a self-test that fails if
+those, an engine or FFmpeg are missing. `server/smoke.py` starts and stops the
 result the way the shell does.
 
 FFmpeg comes from the `imageio-ffmpeg` wheel, pinned by hash in

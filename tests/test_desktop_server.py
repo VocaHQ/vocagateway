@@ -143,6 +143,19 @@ def test_a_packaged_server_finds_its_own_ffmpeg_and_frees_the_library_path(
     assert "LD_LIBRARY_PATH" not in environment
 
 
+@pytest.mark.parametrize("chosen", ["", "/opt/own/libtinyasr.so"])
+def test_a_packaged_server_uses_its_own_tinyasr_unless_told_otherwise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: str
+) -> None:
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    environment = {"PATH": "", entry.TINYASR_VARIABLE: chosen}
+
+    entry.prepare_environment(environment)
+
+    bundled = tmp_path / "tinyasr" / entry.TINYASR_LIBRARY_NAME
+    assert environment[entry.TINYASR_VARIABLE] == (chosen or str(bundled))
+
+
 def test_a_library_path_the_user_set_is_restored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "_MEIPASS", "/bundle", raising=False)
     environment = {"LD_LIBRARY_PATH": "/bundle", "LD_LIBRARY_PATH_ORIG": "/opt/cuda/lib"}

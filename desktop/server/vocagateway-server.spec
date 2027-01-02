@@ -15,6 +15,9 @@ import imageio_ffmpeg
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent.parent
+TINYASR_LIBRARY_NAME = {"darwin": "libtinyasr.dylib", "win32": "tinyasr.dll"}.get(
+    sys.platform, "libtinyasr.so"
+)
 APPLE_SILICON = sys.platform == "darwin" and os.uname().machine == "arm64"
 
 # app/ resolves these relative to its own __file__.
@@ -32,6 +35,13 @@ ffmpeg.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), ffmpeg)
 ffmpeg.chmod(0o755)
 binaries = [(str(ffmpeg), "bin")]
+
+# Built by desktop/server/build.py. entry.py tells the gateway where it is.
+tinyasr = Path(SPECPATH) / "lib"
+if not (tinyasr / TINYASR_LIBRARY_NAME).is_file():
+    raise SystemExit("the TinyASR library is not built; run the build through desktop/server/build.py")
+binaries.append((str(tinyasr / TINYASR_LIBRARY_NAME), "tinyasr"))
+datas.append((str(tinyasr / "tinyasr.LICENSE"), "tinyasr"))
 
 hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
 

@@ -12,6 +12,7 @@ on:
       - 'desktop/**'
       - 'app/**'
       - 'ui/**'
+      - 'scripts/build_tinyasr.py'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/desktop.yml'

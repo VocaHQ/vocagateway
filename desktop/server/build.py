@@ -17,6 +17,8 @@ from pathlib import Path
 SERVER_DIR = Path(__file__).resolve().parent
 ROOT = SERVER_DIR.parent.parent
 VENV = SERVER_DIR / ".venv"
+# The spec packages what is built here.
+LIBRARY_DIR = SERVER_DIR / "lib"
 PYTHON_VERSION = "3.12"
 
 
@@ -37,8 +39,15 @@ def build_web_ui() -> None:
     run(npm, "--prefix", "ui", "run", "build")
 
 
+def build_tinyasr() -> None:
+    """Build the library TinyASR models run on, which is published as source only."""
+    shutil.rmtree(LIBRARY_DIR, ignore_errors=True)
+    run(sys.executable, "scripts/build_tinyasr.py", "--output", LIBRARY_DIR)
+
+
 def main() -> None:
     build_web_ui()
+    build_tinyasr()
     windows = sys.platform == "win32"
     apple_silicon = sys.platform == "darwin" and platform.machine() == "arm64"
     environment = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(VENV)}

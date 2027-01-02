@@ -44,6 +44,9 @@ GRACEFUL_SHUTDOWN_SECONDS = 5
 # anyway. The shell waits slightly longer before it kills the process itself.
 FORCED_EXIT_SECONDS = 9
 HOMEBREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
+TINYASR_VARIABLE = "VOCAGATEWAY_TINYASR_LIBRARY"
+TINYASR_LIBRARY_NAMES = {"darwin": "libtinyasr.dylib", "win32": "tinyasr.dll"}
+TINYASR_LIBRARY_NAME = TINYASR_LIBRARY_NAMES.get(sys.platform, "libtinyasr.so")
 ENGINE_MODULES = ("sherpa_onnx", "faster_whisper", "moonshine_voice", "ptts")
 APPLE_ENGINE_MODULES = ("mlx.core", "mlx_audio.stt", "mlx_audio.tts", "zyphra_textnorm")
 
@@ -74,11 +77,14 @@ def emit(event: str, **fields: Any) -> None:
 
 
 def prepare_environment(environ: Any = os.environ) -> None:
-    """Let the gateway find the bundled FFmpeg, and its children the host's libraries."""
+    """Let the gateway find what is bundled, and its children the host's libraries."""
     paths = environ.get("PATH", "").split(os.pathsep)
     bundle = getattr(sys, "_MEIPASS", None)
     if bundle is not None:
         paths.insert(0, str(Path(bundle) / "bin"))
+        # A library the user names still wins over ours.
+        if not environ.get(TINYASR_VARIABLE):
+            environ[TINYASR_VARIABLE] = str(Path(bundle) / "tinyasr" / TINYASR_LIBRARY_NAME)
         # PyInstaller points this at the bundle. A host tool such as nvidia-smi
         # or llama-server would then load our libstdc++ instead of its own.
         original = environ.pop("LD_LIBRARY_PATH_ORIG", None)
@@ -244,11 +250,20 @@ def _check_app() -> None:
             raise RuntimeError(f"missing {path}")
 
 
+def _check_tinyasr() -> None:
+    from app.models import tinyasr_native
+
+    library = os.environ.get(TINYASR_VARIABLE)
+    if not library:
+        raise RuntimeError(f"{TINYASR_VARIABLE} is not set")
+    tinyasr_native.load_library(Path(library))
+
+
 def self_test() -> int:
     modules = ENGINE_MODULES
     if sys.platform == "darwin" and platform.machine() == "arm64":
         modules += APPLE_ENGINE_MODULES
-    checks = {"app": _check_app, "ffmpeg": _check_ffmpeg}
+    checks = {"app": _check_app, "ffmpeg": _check_ffmpeg, "tinyasr": _check_tinyasr}
     for module in modules:
         checks[module] = lambda name=module: import_module(name)
     failures = 0
