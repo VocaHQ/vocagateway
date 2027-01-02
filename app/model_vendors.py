@@ -25,6 +25,7 @@ AI4BHARAT = "AI4Bharat"
 MOONDREAM = "Moondream"
 THIRD_INTELLIGENCE = "Third Intelligence"
 SJTU = "Shanghai Jiao Tong University"
+TELEGRAM = "Telegram"
 
 # Family label -> vendor name. Families are the catalog's own `family` strings,
 # including the `/ MLX` and `/ CTranslate2` variants: those are re-exports of
@@ -51,6 +52,7 @@ _FAMILY_VENDORS: MappingProxyType[str, str] = MappingProxyType(
         "Qwen3-ASR": QWEN,
         "Qwen3-ASR / MLX": QWEN,
         "SenseVoice": ALIBABA,
+        "TinyASR": TELEGRAM,
         "Whisper": OPENAI,
         "Whisper / CTranslate2": OPENAI,
         "Whisper / Hinglish": OPENAI,

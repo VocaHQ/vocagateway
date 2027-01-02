@@ -203,7 +203,7 @@ class _StreamPackets:
         final_result = await asyncio.to_thread(stream.stop)
         transcript = self._recognized(final_result)
         if not transcript:
-            raise ValueError("Moonshine returned an empty transcript.")
+            raise ValueError("The model returned an empty transcript.")
         await asyncio.to_thread(stream.close)
         session._stream = None
         session.pending = PendingFinal(
@@ -376,8 +376,8 @@ async def stream_transcription(websocket: WebSocket) -> None:
 
     Any engine exposing `supports_streaming` (True), `streaming_lock`, and
     `create_stream()` returning an object with `add_listener`/`add_audio`/
-    `stop` works here — currently Moonshine and the sherpa-onnx streaming
-    zipformer model.
+    `stop` works here — currently Moonshine, TinyASR and the sherpa-onnx
+    streaming models.
     """
     ctx: context.GatewayContext = websocket.app.state.ctx
     if not _may_transcribe(ctx, websocket):

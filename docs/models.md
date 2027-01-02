@@ -2,7 +2,7 @@
 
 # Models and languages
 
-Every model in the catalog (85 of them), what it speaks, and which models cover a given language. Generated from `app/catalog.py`, so it always matches the catalog the gateway actually ships.
+Every model in the catalog (122 of them), what it speaks, and which models cover a given language. Generated from `app/catalog.py`, so it always matches the catalog the gateway actually ships.
 
 The WebUI Models tab shows the same information per card, with a language filter. Use this page to pick a model before installing anything.
 
@@ -111,6 +111,50 @@ Compact dictation models. English tiers support live streaming.
 | Moonshine Korean | 72 MB | Korean | personal use | Moonshine Community License |
 | Moonshine Ukrainian | 141 MB | Ukrainian | personal use | Moonshine Community License |
 
+### tinyasr
+
+Telegram's compact INT4 models for CPUs. All of them stream.
+
+| Model | Download | Languages | Flags | Licence |
+| --- | ---: | --- | --- | --- |
+| TinyASR English, Russian, Ukrainian | 39 MB | English, Russian, Ukrainian | streaming | Apache 2.0 |
+| TinyASR Spanish, Italian, Portuguese | 38 MB | Spanish, Italian, Portuguese | streaming | Apache 2.0 |
+| TinyASR French, German | 38 MB | French, German | streaming | Apache 2.0 |
+| TinyASR Polish, Czech, Slovak | 38 MB | Polish, Czech, Slovak | streaming | Apache 2.0 |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | 44 MB | [7 languages](#language-set-7-8e75c541) | streaming | Apache 2.0 |
+| TinyASR Romanian, Albanian | 43 MB | Romanian, Albanian | streaming | Apache 2.0 |
+| TinyASR Hungarian, Finnish, Estonian | 44 MB | Hungarian, Finnish, Estonian | streaming | Apache 2.0 |
+| TinyASR Greek | 38 MB | Greek | streaming | Apache 2.0 |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | 43 MB | Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | streaming | Apache 2.0 |
+| TinyASR Belarusian | 39 MB | Belarusian | streaming | Apache 2.0 |
+| TinyASR Lithuanian, Latvian | 43 MB | Lithuanian, Latvian | streaming | Apache 2.0 |
+| TinyASR Hindi, Marathi, Urdu | 38 MB | Hindi, Marathi, Urdu | streaming | Apache 2.0 |
+| TinyASR Bengali | 38 MB | Bengali | streaming | Apache 2.0 |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | 44 MB | Gujarati, Punjabi, Sinhala, Odia, Assamese | streaming | Apache 2.0 |
+| TinyASR Tamil, Telugu, Kannada, Malayalam | 45 MB | Tamil, Telugu, Kannada, Malayalam | streaming | Apache 2.0 |
+| TinyASR Mandarin Chinese | 39 MB | Mandarin Chinese | streaming | Apache 2.0 |
+| TinyASR Japanese | 41 MB | Japanese | streaming | Apache 2.0 |
+| TinyASR Cantonese | 42 MB | Cantonese | streaming | Apache 2.0 |
+| TinyASR Korean | 40 MB | Korean | streaming | Apache 2.0 |
+| TinyASR Arabic | 33 MB | Arabic | streaming | Apache 2.0 |
+| TinyASR Persian | 38 MB | Persian | streaming | Apache 2.0 |
+| TinyASR Amharic | 39 MB | Amharic | streaming | Apache 2.0 |
+| TinyASR Kurdish | 43 MB | Kurdish | streaming | Apache 2.0 |
+| TinyASR Hebrew | 40 MB | Hebrew | streaming | Apache 2.0 |
+| TinyASR Indonesian, Malay | 37 MB | Indonesian, Malay | streaming | Apache 2.0 |
+| TinyASR Vietnamese | 39 MB | Vietnamese | streaming | Apache 2.0 |
+| TinyASR Thai, Lao | 43 MB | Thai, Lao | streaming | Apache 2.0 |
+| TinyASR Burmese | 38 MB | Burmese | streaming | Apache 2.0 |
+| TinyASR Khmer | 32 MB | Khmer | streaming | Apache 2.0 |
+| TinyASR Turkish, Azerbaijani | 37 MB | Turkish, Azerbaijani | streaming | Apache 2.0 |
+| TinyASR Uzbek | 36 MB | Uzbek | streaming | Apache 2.0 |
+| TinyASR Kazakh, Kyrgyz | 44 MB | Kazakh, Kyrgyz | streaming | Apache 2.0 |
+| TinyASR Tajik | 39 MB | Tajik | streaming | Apache 2.0 |
+| TinyASR Turkmen | 39 MB | Turkmen | streaming | Apache 2.0 |
+| TinyASR Mongolian | 39 MB | Mongolian | streaming | Apache 2.0 |
+| TinyASR Tatar, Bashkir | 44 MB | Tatar, Bashkir | streaming | Apache 2.0 |
+| TinyASR Georgian, Armenian | 43 MB | Georgian, Armenian | streaming | Apache 2.0 |
+
 ### whisper.cpp
 
 GGML models through the standalone `whisper-cli` binary.
@@ -151,6 +195,14 @@ MLX, **Apple silicon only**. Hidden on Linux and in containers.
 ## Language sets
 
 The tables above link here rather than repeating long lists. Each set below is shared verbatim by every model listed with it.
+
+<a id="language-set-7-8e75c541"></a>
+
+### 7 languages
+
+Used by: TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans.
+
+Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans.
 
 <a id="language-set-14-81e8fb31"></a>
 
@@ -202,10 +254,10 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 
 ## Language index
 
-115 languages, alphabetically. Expand one to see every model that covers it. A model marked `auto language` will not let you pin this language explicitly — it decides for itself.
+116 languages, alphabetically. Expand one to see every model that covers it. A model marked `auto language` will not let you pin this language explicitly — it decides for itself.
 
 <details>
-<summary><strong>Afrikaans</strong> (<code>af</code>) — 11 models</summary>
+<summary><strong>Afrikaans</strong> (<code>af</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -214,6 +266,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -224,7 +277,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Albanian</strong> (<code>sq</code>) — 11 models</summary>
+<summary><strong>Albanian</strong> (<code>sq</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -233,6 +286,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Romanian, Albanian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -243,7 +297,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Amharic</strong> (<code>am</code>) — 11 models</summary>
+<summary><strong>Amharic</strong> (<code>am</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -252,6 +306,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Amharic | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -262,7 +317,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Arabic</strong> (<code>ar</code>) — 19 models</summary>
+<summary><strong>Arabic</strong> (<code>ar</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -279,6 +334,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Arabic | tinyasr | 33 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -289,7 +345,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Armenian</strong> (<code>hy</code>) — 11 models</summary>
+<summary><strong>Armenian</strong> (<code>hy</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -298,6 +354,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Georgian, Armenian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -308,7 +365,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Assamese</strong> (<code>as</code>) — 12 models</summary>
+<summary><strong>Assamese</strong> (<code>as</code>) — 13 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -318,6 +375,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | IndicConformer Assamese INT8 | sherpa-onnx | 198 MB | — |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -328,7 +386,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Azerbaijani</strong> (<code>az</code>) — 13 models</summary>
+<summary><strong>Azerbaijani</strong> (<code>az</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -339,6 +397,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Turkish, Azerbaijani | tinyasr | 37 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -349,7 +408,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Bashkir</strong> (<code>ba</code>) — 13 models</summary>
+<summary><strong>Bashkir</strong> (<code>ba</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -360,6 +419,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Tatar, Bashkir | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -389,7 +449,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Belarusian</strong> (<code>be</code>) — 11 models</summary>
+<summary><strong>Belarusian</strong> (<code>be</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -398,6 +458,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Belarusian | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -408,7 +469,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Bengali</strong> (<code>bn</code>) — 15 models</summary>
+<summary><strong>Bengali</strong> (<code>bn</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -421,6 +482,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Bengali INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Bengali | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -440,7 +502,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Bosnian</strong> (<code>bs</code>) — 11 models</summary>
+<summary><strong>Bosnian</strong> (<code>bs</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -449,6 +511,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -478,7 +541,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Bulgarian</strong> (<code>bg</code>) — 15 models</summary>
+<summary><strong>Bulgarian</strong> (<code>bg</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -491,6 +554,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -501,7 +565,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Burmese</strong> (<code>my</code>) — 13 models</summary>
+<summary><strong>Burmese</strong> (<code>my</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -512,6 +576,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Burmese | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -522,7 +587,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Cantonese</strong> (<code>yue</code>) — 16 models</summary>
+<summary><strong>Cantonese</strong> (<code>yue</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -536,6 +601,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | SenseVoice Small Cantonese INT8 | sherpa-onnx | 237 MB | auto language |
 | SenseVoice Small INT8 | sherpa-onnx | 240 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Cantonese | tinyasr | 42 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -565,7 +631,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Croatian</strong> (<code>hr</code>) — 15 models</summary>
+<summary><strong>Croatian</strong> (<code>hr</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -578,6 +644,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -588,7 +655,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Czech</strong> (<code>cs</code>) — 18 models</summary>
+<summary><strong>Czech</strong> (<code>cs</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -604,6 +671,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Polish, Czech, Slovak | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -614,7 +682,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Danish</strong> (<code>da</code>) — 18 models</summary>
+<summary><strong>Danish</strong> (<code>da</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -630,6 +698,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -649,7 +718,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Dutch</strong> (<code>nl</code>) — 19 models</summary>
+<summary><strong>Dutch</strong> (<code>nl</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -666,6 +735,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -676,7 +746,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>English</strong> (<code>en</code>) — 44 models</summary>
+<summary><strong>English</strong> (<code>en</code>) — 45 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -716,6 +786,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR English, Russian, Ukrainian | tinyasr | 39 MB | streaming |
 | whisper.cpp Small EN | whisper.cpp | 466 MB | — |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
@@ -728,7 +799,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Estonian</strong> (<code>et</code>) — 15 models</summary>
+<summary><strong>Estonian</strong> (<code>et</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -741,6 +812,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR Hungarian, Finnish, Estonian | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -783,7 +855,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Finnish</strong> (<code>fi</code>) — 18 models</summary>
+<summary><strong>Finnish</strong> (<code>fi</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -799,6 +871,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Hungarian, Finnish, Estonian | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -809,7 +882,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>French</strong> (<code>fr</code>) — 20 models</summary>
+<summary><strong>French</strong> (<code>fr</code>) — 21 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -827,6 +900,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR French, German | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -856,7 +930,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Georgian</strong> (<code>ka</code>) — 11 models</summary>
+<summary><strong>Georgian</strong> (<code>ka</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -865,6 +939,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Georgian, Armenian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -875,7 +950,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>German</strong> (<code>de</code>) — 22 models</summary>
+<summary><strong>German</strong> (<code>de</code>) — 23 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -895,6 +970,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR French, German | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -905,7 +981,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Greek</strong> (<code>el</code>) — 18 models</summary>
+<summary><strong>Greek</strong> (<code>el</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -921,6 +997,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Greek | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -931,7 +1008,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Gujarati</strong> (<code>gu</code>) — 14 models</summary>
+<summary><strong>Gujarati</strong> (<code>gu</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -943,6 +1020,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Gujarati INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1010,7 +1088,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Hebrew</strong> (<code>he</code>) — 11 models</summary>
+<summary><strong>Hebrew</strong> (<code>he</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1019,6 +1097,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Hebrew | tinyasr | 40 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1029,7 +1108,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Hindi</strong> (<code>hi</code>) — 18 models</summary>
+<summary><strong>Hindi</strong> (<code>hi</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1045,6 +1124,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Hindi, Marathi, Urdu | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1064,7 +1144,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Hungarian</strong> (<code>hu</code>) — 18 models</summary>
+<summary><strong>Hungarian</strong> (<code>hu</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1080,6 +1160,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Hungarian, Finnish, Estonian | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1090,7 +1171,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Icelandic</strong> (<code>is</code>) — 11 models</summary>
+<summary><strong>Icelandic</strong> (<code>is</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1099,6 +1180,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1109,7 +1191,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Indonesian</strong> (<code>id</code>) — 16 models</summary>
+<summary><strong>Indonesian</strong> (<code>id</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1123,6 +1205,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Indonesian, Malay | tinyasr | 37 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1133,7 +1216,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Italian</strong> (<code>it</code>) — 19 models</summary>
+<summary><strong>Italian</strong> (<code>it</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1150,6 +1233,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Spanish, Italian, Portuguese | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1160,7 +1244,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Japanese</strong> (<code>ja</code>) — 24 models</summary>
+<summary><strong>Japanese</strong> (<code>ja</code>) — 25 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1182,6 +1266,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Japanese | tinyasr | 41 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1231,7 +1316,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Kannada</strong> (<code>kn</code>) — 12 models</summary>
+<summary><strong>Kannada</strong> (<code>kn</code>) — 13 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1241,6 +1326,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | IndicConformer Kannada INT8 | sherpa-onnx | 198 MB | — |
+| TinyASR Tamil, Telugu, Kannada, Malayalam | tinyasr | 45 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1262,7 +1348,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Kazakh</strong> (<code>kk</code>) — 13 models</summary>
+<summary><strong>Kazakh</strong> (<code>kk</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1273,6 +1359,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Kazakh, Kyrgyz | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1283,7 +1370,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Khmer</strong> (<code>km</code>) — 13 models</summary>
+<summary><strong>Khmer</strong> (<code>km</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1294,6 +1381,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Khmer | tinyasr | 32 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1313,7 +1401,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Korean</strong> (<code>ko</code>) — 21 models</summary>
+<summary><strong>Korean</strong> (<code>ko</code>) — 22 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1332,6 +1420,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Korean | tinyasr | 40 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1342,17 +1431,27 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Kyrgyz</strong> (<code>ky</code>) — 2 models</summary>
+<summary><strong>Kurdish</strong> (<code>ku</code>) — 1 models</summary>
+
+| Model | Engine | Download | Flags |
+| --- | --- | ---: | --- |
+| TinyASR Kurdish | tinyasr | 43 MB | streaming |
+
+</details>
+
+<details>
+<summary><strong>Kyrgyz</strong> (<code>ky</code>) — 3 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Kazakh, Kyrgyz | tinyasr | 44 MB | streaming |
 
 </details>
 
 <details>
-<summary><strong>Lao</strong> (<code>lo</code>) — 13 models</summary>
+<summary><strong>Lao</strong> (<code>lo</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1363,6 +1462,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Thai, Lao | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1392,7 +1492,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Latvian</strong> (<code>lv</code>) — 14 models</summary>
+<summary><strong>Latvian</strong> (<code>lv</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1404,6 +1504,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
+| TinyASR Lithuanian, Latvian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1433,7 +1534,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Lithuanian</strong> (<code>lt</code>) — 14 models</summary>
+<summary><strong>Lithuanian</strong> (<code>lt</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1445,6 +1546,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
+| TinyASR Lithuanian, Latvian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1474,7 +1576,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Macedonian</strong> (<code>mk</code>) — 14 models</summary>
+<summary><strong>Macedonian</strong> (<code>mk</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1486,6 +1588,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 0.6B 4-bit | mlx-audio | 713 MB | Apple silicon |
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1524,7 +1627,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Malay</strong> (<code>ms</code>) — 16 models</summary>
+<summary><strong>Malay</strong> (<code>ms</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1538,6 +1641,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Indonesian, Malay | tinyasr | 37 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1548,7 +1652,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Malayalam</strong> (<code>ml</code>) — 12 models</summary>
+<summary><strong>Malayalam</strong> (<code>ml</code>) — 13 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1558,6 +1662,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | IndicConformer Malayalam INT8 | sherpa-onnx | 198 MB | — |
+| TinyASR Tamil, Telugu, Kannada, Malayalam | tinyasr | 45 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1590,7 +1695,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Mandarin Chinese</strong> (<code>zh</code>) — 23 models</summary>
+<summary><strong>Mandarin Chinese</strong> (<code>zh</code>) — 24 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1610,6 +1715,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Mandarin Chinese | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1649,7 +1755,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Marathi</strong> (<code>mr</code>) — 14 models</summary>
+<summary><strong>Marathi</strong> (<code>mr</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1661,6 +1767,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Marathi INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Hindi, Marathi, Urdu | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1671,7 +1778,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Mongolian</strong> (<code>mn</code>) — 13 models</summary>
+<summary><strong>Mongolian</strong> (<code>mn</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1682,6 +1789,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Mongolian | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1714,7 +1822,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Norwegian</strong> (<code>no</code>) — 12 models</summary>
+<summary><strong>Norwegian</strong> (<code>no</code>) — 13 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1724,6 +1832,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1734,7 +1843,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Norwegian Nynorsk</strong> (<code>nn</code>) — 11 models</summary>
+<summary><strong>Norwegian Nynorsk</strong> (<code>nn</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1743,6 +1852,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1772,13 +1882,14 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Odia</strong> (<code>or</code>) — 3 models</summary>
+<summary><strong>Odia</strong> (<code>or</code>) — 4 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Odia INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | tinyasr | 44 MB | streaming |
 
 </details>
 
@@ -1804,7 +1915,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Persian</strong> (<code>fa</code>) — 16 models</summary>
+<summary><strong>Persian</strong> (<code>fa</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1818,6 +1929,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Persian | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1828,7 +1940,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Polish</strong> (<code>pl</code>) — 19 models</summary>
+<summary><strong>Polish</strong> (<code>pl</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1845,6 +1957,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Polish, Czech, Slovak | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1855,7 +1968,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Portuguese</strong> (<code>pt</code>) — 20 models</summary>
+<summary><strong>Portuguese</strong> (<code>pt</code>) — 21 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1873,6 +1986,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Spanish, Italian, Portuguese | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1883,7 +1997,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Punjabi</strong> (<code>pa</code>) — 14 models</summary>
+<summary><strong>Punjabi</strong> (<code>pa</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1895,6 +2009,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Punjabi INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1905,7 +2020,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Romanian</strong> (<code>ro</code>) — 18 models</summary>
+<summary><strong>Romanian</strong> (<code>ro</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1921,6 +2036,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Romanian, Albanian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1931,7 +2047,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Russian</strong> (<code>ru</code>) — 23 models</summary>
+<summary><strong>Russian</strong> (<code>ru</code>) — 24 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -1952,6 +2068,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR English, Russian, Ukrainian | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -1991,7 +2108,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Serbian</strong> (<code>sr</code>) — 11 models</summary>
+<summary><strong>Serbian</strong> (<code>sr</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2000,6 +2117,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2049,7 +2167,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Sinhala</strong> (<code>si</code>) — 13 models</summary>
+<summary><strong>Sinhala</strong> (<code>si</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2060,6 +2178,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Gujarati, Punjabi, Sinhala, Odia, Assamese | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2070,7 +2189,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Slovak</strong> (<code>sk</code>) — 15 models</summary>
+<summary><strong>Slovak</strong> (<code>sk</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2083,6 +2202,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR Polish, Czech, Slovak | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2093,7 +2213,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Slovenian</strong> (<code>sl</code>) — 14 models</summary>
+<summary><strong>Slovenian</strong> (<code>sl</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2105,6 +2225,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Parakeet TDT 0.6B v3 | mlx-audio | 2.51 GB | Apple silicon |
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
+| TinyASR Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2134,7 +2255,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Spanish</strong> (<code>es</code>) — 22 models</summary>
+<summary><strong>Spanish</strong> (<code>es</code>) — 23 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2154,6 +2275,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Spanish, Italian, Portuguese | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2204,7 +2326,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Swedish</strong> (<code>sv</code>) — 18 models</summary>
+<summary><strong>Swedish</strong> (<code>sv</code>) — 19 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2220,6 +2342,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Dutch, Swedish, Norwegian, Norwegian Nynorsk, Danish, Icelandic, Afrikaans | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2252,7 +2375,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Tajik</strong> (<code>tg</code>) — 13 models</summary>
+<summary><strong>Tajik</strong> (<code>tg</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2263,6 +2386,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Tajik | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2273,7 +2397,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Tamil</strong> (<code>ta</code>) — 14 models</summary>
+<summary><strong>Tamil</strong> (<code>ta</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2285,6 +2409,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Tamil INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Tamil, Telugu, Kannada, Malayalam | tinyasr | 45 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2295,7 +2420,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Tatar</strong> (<code>tt</code>) — 11 models</summary>
+<summary><strong>Tatar</strong> (<code>tt</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2304,6 +2429,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Tatar, Bashkir | tinyasr | 44 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2314,7 +2440,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Telugu</strong> (<code>te</code>) — 14 models</summary>
+<summary><strong>Telugu</strong> (<code>te</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2326,6 +2452,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Telugu INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Tamil, Telugu, Kannada, Malayalam | tinyasr | 45 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2336,7 +2463,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Thai</strong> (<code>th</code>) — 16 models</summary>
+<summary><strong>Thai</strong> (<code>th</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2350,6 +2477,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Thai, Lao | tinyasr | 43 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2379,7 +2507,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Turkish</strong> (<code>tr</code>) — 15 models</summary>
+<summary><strong>Turkish</strong> (<code>tr</code>) — 16 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2392,6 +2520,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Qwen3-ASR 1.7B 4-bit | mlx-audio | 1.61 GB | Apple silicon |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
+| TinyASR Turkish, Azerbaijani | tinyasr | 37 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2402,7 +2531,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Turkmen</strong> (<code>tk</code>) — 11 models</summary>
+<summary><strong>Turkmen</strong> (<code>tk</code>) — 12 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2411,6 +2540,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | faster-whisper Large v3 Turbo | faster-whisper | 1.62 GB | — |
 | faster-whisper Large v3 | faster-whisper | 3.09 GB | — |
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
+| TinyASR Turkmen | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2421,7 +2551,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Ukrainian</strong> (<code>uk</code>) — 16 models</summary>
+<summary><strong>Ukrainian</strong> (<code>uk</code>) — 17 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2435,6 +2565,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Parakeet Ultra 0.6B INT8 | sherpa-onnx | 672 MB | — |
 | Parakeet TDT 0.6B v3 INT8 | sherpa-onnx | 672 MB | — |
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
+| TinyASR English, Russian, Ukrainian | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2445,7 +2576,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Urdu</strong> (<code>ur</code>) — 14 models</summary>
+<summary><strong>Urdu</strong> (<code>ur</code>) — 15 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2457,6 +2588,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | IndicConformer Urdu INT8 | sherpa-onnx | 198 MB | — |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Hindi, Marathi, Urdu | tinyasr | 38 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2477,7 +2609,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Uzbek</strong> (<code>uz</code>) — 13 models</summary>
+<summary><strong>Uzbek</strong> (<code>uz</code>) — 14 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2488,6 +2620,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | MLX Whisper Large v3 Turbo 4-bit | mlx-audio | 469 MB | Apple silicon |
 | Dolphin Base CTC INT8 | sherpa-onnx | 104 MB | auto language |
 | Dolphin Small CTC INT8 | sherpa-onnx | 250 MB | auto language |
+| TinyASR Uzbek | tinyasr | 36 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |
@@ -2498,7 +2631,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 </details>
 
 <details>
-<summary><strong>Vietnamese</strong> (<code>vi</code>) — 19 models</summary>
+<summary><strong>Vietnamese</strong> (<code>vi</code>) — 20 models</summary>
 
 | Model | Engine | Download | Flags |
 | --- | --- | ---: | --- |
@@ -2515,6 +2648,7 @@ Afrikaans, Amharic, Arabic, Assamese, Azerbaijani, Bashkir, Belarusian, Bulgaria
 | Nemotron 3.5 ASR Streaming 0.6B INT8 | sherpa-onnx | 682 MB | streaming, auto language |
 | Qwen3-ASR 0.6B INT8 | sherpa-onnx | 987 MB | auto language |
 | Cohere Transcribe INT8 | sherpa-onnx | 2.89 GB | — |
+| TinyASR Vietnamese | tinyasr | 39 MB | streaming |
 | whisper.cpp Small | whisper.cpp | 466 MB | — |
 | Whisper Medium Q4 | whisper.cpp | 492 MB | — |
 | Whisper Large v3 Q5 | whisper.cpp | 1.08 GB | — |

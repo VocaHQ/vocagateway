@@ -118,6 +118,7 @@ class _EngineRuntimes:
             if is_mac
             else "Included in Docker or build whisper.cpp from source"
         )
+        tinyasr_library = self.settings.resolved_tinyasr_library()
         return [
             (
                 "whisper.cpp",
@@ -126,6 +127,15 @@ class _EngineRuntimes:
                     available=self.system.whisper_cpp_path is not None,
                     path=self.system.whisper_cpp_path,
                     install_hint=whisper_hint,
+                ),
+            ),
+            (
+                "tinyasr",
+                schemas.DependencyStatus(
+                    name="TinyASR library",
+                    available=tinyasr_library.is_file(),
+                    path=str(tinyasr_library) if tinyasr_library.is_file() else None,
+                    install_hint="Included in Docker, or run scripts/build_tinyasr.py (needs Rust)",
                 ),
             ),
         ]
@@ -640,6 +650,7 @@ def config_response(ctx: GatewayContext) -> schemas.ConfigResponse:
             moonshine_language=rc.moonshine_language,
             sherpa_model=rc.sherpa_model,
             mlx_audio_model=rc.mlx_audio_model,
+            tinyasr_model=rc.tinyasr_model,
             compute_device=rc.compute_device,
             compute_type=rc.compute_type,
             cpu_threads=rc.cpu_threads,
@@ -657,6 +668,7 @@ def config_response(ctx: GatewayContext) -> schemas.ConfigResponse:
         moonshine_language="en",
         sherpa_model=None,
         mlx_audio_model=None,
+        tinyasr_model=None,
         compute_device="auto",
         compute_type="auto",
         cpu_threads=0,

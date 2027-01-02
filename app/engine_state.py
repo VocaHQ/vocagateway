@@ -10,6 +10,7 @@ CATALOG_MODEL_ATTRIBUTES = (
     ("moonshine", "moonshine_model"),
     ("sherpa-onnx", "sherpa_model"),
     ("mlx-audio", "mlx_audio_model"),
+    ("tinyasr", "tinyasr_model"),
 )
 # Path-configured engines, and the order `auto` falls back through when no
 # single engine owns the answer. Order only decides between fields that should
@@ -42,6 +43,7 @@ def available_engines(ctx: GatewayContext) -> list[str]:
         "sherpa-onnx",
         "faster-whisper",
         "moonshine",
+        "tinyasr",
         "whisper.cpp",
     ]
     # The desktop-app and Apple-native adapters only exist on a matching host.
@@ -82,7 +84,7 @@ def active_model_path(ctx: GatewayContext) -> Path | None:
 def active_catalog_model(ctx: GatewayContext) -> CatalogModel | None:
     """The catalog entry behind the running engine, if it came from the catalog.
 
-    sherpa-onnx and MLX engines hold their entry directly; the others are
+    sherpa-onnx, MLX and TinyASR engines hold their entry directly; the others are
     configured by path, so those are matched back through the installed list.
     Returns None for an imported model or when nothing is selected, which the
     clients read as "no restriction".

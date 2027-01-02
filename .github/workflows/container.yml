@@ -15,6 +15,7 @@ on:
     paths: &container-paths
       - 'Dockerfile'
       - '.dockerignore'
+      - 'scripts/build_tinyasr.py'
       - 'compose.yaml'
       - 'compose.prod.yaml'
       - 'pyproject.toml'

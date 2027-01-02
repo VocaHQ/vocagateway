@@ -146,7 +146,7 @@ variable. `compose.yaml` forwards only the keys it names, so a variable marked
 | `VOCAGATEWAY_DEBUG` | `false` | forwarded | Serve `/docs` and `/openapi.json`, and report the build commit in `/v1/admin/status` |
 | `VOCAGATEWAY_RETENTION_HOURS` | `24` | forwarded | Failed-session audio retention |
 | `VOCAGATEWAY_DELETE_SUCCESSFUL_AUDIO` | `true` | forwarded | Delete audio after success |
-| `VOCAGATEWAY_MAX_CONCURRENT_TRANSCRIPTIONS` | `2` | forwarded | Decode cap. Tightened to 1 for in-process models (Whisper, MLX, sherpa, Moonshine). Process-per-call engines (Handy, headless VocaMac, whisper.cpp CLI) can run two |
+| `VOCAGATEWAY_MAX_CONCURRENT_TRANSCRIPTIONS` | `2` | forwarded | Decode cap. Tightened to 1 for in-process models (Whisper, MLX, sherpa, Moonshine, TinyASR). Process-per-call engines (Handy, headless VocaMac, whisper.cpp CLI) can run two |
 | `VOCAGATEWAY_MAX_QUEUED_TRANSCRIPTIONS` | `16` | forwarded | How many requests may wait for a decode slot. `0` rejects immediately when busy |
 | `VOCAGATEWAY_TRANSCRIPTION_QUEUE_TIMEOUT_SECONDS` | `300` | forwarded | How long a request may wait before its decode starts, counted from arrival and including FFmpeg, before `503 engine_overloaded`. Range 0.05–600 |
 | `VOCAGATEWAY_MAX_DURATION_SECONDS` | `300` | forwarded | Longest recording accepted, uploaded or streamed. Range 10–600. Reported as `maximum_duration_seconds` in `GET /health`, and the apps stop a gateway recording there. See [Recording length](#recording-length) |
@@ -167,13 +167,14 @@ variable. `compose.yaml` forwards only the keys it names, so a variable marked
 | `VOCAGATEWAY_CLEANUP_LANGUAGES` | unset (the model's list) | forwarded | Comma-separated allowlist of languages cleanup may run for |
 | `VOCAGATEWAY_CLEANUP_AUTO_LANGUAGE` | unset (do not guess) | forwarded | Which language a transcript left on `auto` is corrected as. Unset means `auto` falls back uncorrected unless its writing system names a language. Ignored if not on the allowlist |
 | `VOCAGATEWAY_CLEANUP_PROFILE` | unset (`auto`) | forwarded | How the managed `llama-server` is launched: `auto`, `compact`, or `full`. Auto uses compact on a CPU-only host under 16 GB RAM, and full when a GPU is present or RAM is 16 GB or more. See [cleanup.md](cleanup.md) |
+| `VOCAGATEWAY_TINYASR_LIBRARY` | `lib/libtinyasr.so` in the data directory (`.dylib` on macOS) | `/usr/local/lib/libtinyasr.so`, built into the image | The tinyasr shared library. `scripts/build_tinyasr.py` puts it in the default place |
 | `VOCAGATEWAY_CLEANUP_BINARY` | `llama-server` on `PATH` | `/opt/llama/bin/llama-server`, built into the image | Explicit `llama-server` for the gateway to launch and own |
 | `VOCAGATEWAY_CLEANUP_ENDPOINT` | unset | forwarded | `host:port` of a cleanup server the **operator** runs, instead of the one the gateway would launch. Setting it gives up gateway-controlled warm-up and idle unloading, because the gateway then does not own the process. Only loopback, private addresses, and bare container service names are accepted; anything routable is refused at startup. The old Compose sidecar hostname `cleanup` is refused too (including `cleanup:8080`); unset the variable to use the in-image runtime, or use a different service name such as `my-cleanup` |
 | `VOCAGATEWAY_CLEANUP_API_KEY` | unset | forwarded | Credential the gateway presents to that operator-run server. Unused by the gateway-managed worker, which generates a key of its own per launch. A client's bearer token is never forwarded |
 
 `VOCAGATEWAY_ENGINE` accepts `auto`, `sherpa-onnx`, `faster-whisper`,
-`moonshine`, `whisper.cpp`, `mlx-audio`, `whisperkit`, `vocamac`, or `handy`.
-Only the first five run in the Linux container, and only the value's spelling
+`moonshine`, `tinyasr`, `whisper.cpp`, `mlx-audio`, `whisperkit`, `vocamac`, or
+`handy`. Only the first six run in the Linux container, and only the value's spelling
 is checked at startup — the host check that answers `422 invalid_engine` in the
 WebUI and on `PUT /v1/admin/config` does not apply here. A macOS-only engine
 pinned through the variable on Linux starts fine and leaves `/health/ready` at

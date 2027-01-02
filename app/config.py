@@ -4,8 +4,10 @@ import ipaddress
 import os
 import secrets
 import stat
+import sys
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar
 
 DEFAULT_HANDY_FALLBACK_MODEL = "handy-computer/whisper-base-gguf/whisper-base-Q8_0.gguf"
@@ -44,6 +46,8 @@ MAXIMUM_PORT = 65_535
 # VOCAGATEWAY_CLEANUP_ENDPOINT=cleanup:8080 would otherwise hit a dead
 # hostname while the in-image worker sat unused.
 REMOVED_CLEANUP_SIDECAR_HOST = "cleanup"
+# What cargo calls a shared library, where it is not the Linux name.
+TINYASR_LIBRARY_NAMES = MappingProxyType({"darwin": "libtinyasr.dylib", "win32": "tinyasr.dll"})
 CLEANUP_PROFILE_CHOICES = frozenset(("auto", "compact", "full"))
 
 
@@ -229,6 +233,9 @@ class Settings:
     # `fast` decodes greedily, which is cheaper on a CPU-only host and may cost
     # accuracy on accented or noisy audio. See app/models/whisper_cpp.py.
     whisper_decoder_preset: str = "quality"
+    # The tinyasr shared library. Unset means where scripts/build_tinyasr.py
+    # puts it, in the data directory.
+    tinyasr_library: Path | None = None
     models_dir: Path | None = None
     config_path: Path = Path("~/.config/vocagateway/config.json")
     token_file: Path = Path("~/.config/vocagateway/token")
@@ -276,6 +283,11 @@ class Settings:
         if self.models_dir is None:
             return self.data_dir / "models"
         return self.models_dir
+
+    def resolved_tinyasr_library(self) -> Path:
+        if self.tinyasr_library is None:
+            return self.data_dir / "lib" / TINYASR_LIBRARY_NAMES.get(sys.platform, "libtinyasr.so")
+        return self.tinyasr_library
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -327,6 +339,7 @@ class Settings:
             whisperkit_binary=_env("VOCAGATEWAY_WHISPERKIT_BINARY", "whisperkit-cli"),
             whisper_server_binary=_optional_path("VOCAGATEWAY_WHISPER_SERVER_BINARY"),
             whisper_decoder_preset=_env("VOCAGATEWAY_WHISPER_DECODER_PRESET", "quality").lower(),
+            tinyasr_library=_optional_path("VOCAGATEWAY_TINYASR_LIBRARY"),
             models_dir=Path(models_override).expanduser()
             if models_override
             else data_dir / "models",

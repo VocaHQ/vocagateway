@@ -1,8 +1,8 @@
-# Allowlist, not a denylist. The build copies exactly five things — pyproject.toml,
-# uv.lock, README.md (hatchling reads it for the wheel metadata), app/ and ui/ — so
-# everything else is excluded up front and re-admitted below. A denylist has to be
-# amended every time the repo grows a directory; this does not, and it keeps the
-# context small enough that a build never waits on it.
+# Allowlist, not a denylist. The build copies exactly six things — pyproject.toml,
+# uv.lock, README.md (hatchling reads it for the wheel metadata), app/, ui/ and the
+# tinyasr build script — so everything else is excluded up front and re-admitted
+# below. A denylist has to be amended every time the repo grows a directory; this
+# does not, and it keeps the context small enough that a build never waits on it.
 #
 # A populated .env holds the bearer token. No stage copies it, but a `*` rule means
 # it is never sent to the daemon or captured in a build cache layer either.
@@ -15,6 +15,7 @@
 !app/**
 !ui
 !ui/**
+!scripts/build_tinyasr.py
 
 # Re-exclude what the allowlist above lets back in through app/.
 app/**/__pycache__

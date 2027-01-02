@@ -7,6 +7,8 @@ from types import MappingProxyType
 from typing import Any
 
 from app.system import SystemInfo, is_cpu_only
+from app.tinyasr_files import TINYASR_FILES
+from app.unpacking import COMPRESSED_SUFFIX, unpack_files
 
 # Integrity pins live beside the catalog rather than inline in the model table
 # because they are machine-generated (scripts/harvest-model-pins.py) while the
@@ -20,9 +22,17 @@ ENGINE_FASTER_WHISPER = "faster-whisper"
 ENGINE_MOONSHINE = "moonshine"
 ENGINE_SHERPA_ONNX = "sherpa-onnx"
 ENGINE_MLX_AUDIO = "mlx-audio"
+ENGINE_TINYASR = "tinyasr"
 
 WHISPER_CPP_REPO = "ggerganov/whisper.cpp"
 WHISPERKIT_REPO = "argmaxinc/whisperkit-coreml"
+TINYASR_REPO = "TelegramMessenger/TinyASR"
+# Shared helper files, which every TinyASR model downloads its own copy of: they
+# are small, and a model then stays complete when another one is deleted.
+TINYASR_VAD_FILE = "silero_vad.onnx"
+TINYASR_VAD_SIZE_BYTES = 1_936_861
+TINYASR_LANGUAGE_FILE = "tinylid.bin"
+TINYASR_LANGUAGE_SIZE_BYTES = 3_877_996
 
 MB = 1_000_000
 GB = 1_000_000_000
@@ -281,6 +291,10 @@ class CatalogModel:
     retired: bool = False
     replacement_id: str | None = None
     retirement_reason: str | None = None
+
+    def unpack(self, root: Path) -> None:
+        """Turn the downloaded files in *root* into the ones the engine opens."""
+        unpack_files(root, self.required_files)
 
 
 PinsMap = dict[str, dict[str, Any]]
@@ -693,6 +707,7 @@ LANGUAGE_NAMES: MappingProxyType[str, str] = MappingProxyType(
         "kn": "Kannada",
         KOREAN_LANGUAGE_CODE: "Korean",
         "kok": "Konkani",
+        "ku": "Kurdish",
         "ks": "Kashmiri",
         "ky": "Kyrgyz",
         "la": "Latin",
@@ -765,6 +780,7 @@ _ENGINE_SOURCE_URLS = MappingProxyType(
         ENGINE_MOONSHINE: "https://github.com/moonshine-ai/moonshine",
         ENGINE_SHERPA_ONNX: "https://github.com/k2-fsa/sherpa-onnx",
         ENGINE_MLX_AUDIO: "https://github.com/Blaizzy/mlx-audio",
+        ENGINE_TINYASR: "https://github.com/dkaraush/tinyasr",
     }
 )
 
@@ -968,6 +984,43 @@ def _indicconformer(code: str, script: str) -> CatalogModel:
             "A community export, because AI4Bharat's own repositories need a Hugging Face login."
         ),
         license_name=MIT_LICENSE,
+    )
+
+
+def _tinyasr(key: str, model_bytes: int, languages: str) -> CatalogModel:
+    codes = tuple(languages.split())
+    names = language_names(codes)
+    # Norwegian counts twice, for its two spellings. Kurdish is one code for two
+    # dialects, which only the detector can tell apart.
+    detects = len(codes) > 1 or codes == ("ku",)
+    files = [f"{key}.tzf", TINYASR_VAD_FILE]
+    size_bytes = model_bytes + TINYASR_VAD_SIZE_BYTES
+    if detects:
+        files.append(TINYASR_LANGUAGE_FILE)
+        size_bytes += TINYASR_LANGUAGE_SIZE_BYTES
+    spoken = ", ".join(names)
+    return CatalogModel(
+        id=f"{ENGINE_TINYASR}:{key}",
+        engine=ENGINE_TINYASR,
+        key=key,
+        label=f"TinyASR {spoken}",
+        size_bytes=size_bytes,
+        languages=spoken if len(names) > 1 else f"{spoken} only",
+        quality="Balanced · live streaming · punctuation",
+        minimum_ram_gb=1,
+        huggingface_repo=TINYASR_REPO,
+        huggingface_folder="models",
+        family="TinyASR",
+        description=(
+            "Telegram's compact INT4 model for live dictation on a CPU. Shows text while "
+            "you speak, then transcribes the whole recording once more for accuracy."
+        ),
+        source="TinyASR",
+        marker_file=f"{key}.tzf",
+        supports_streaming=True,
+        license_name=APACHE_LICENSE,
+        required_files=tuple(f"{name}{COMPRESSED_SUFFIX}" for name in files),
+        language_codes=codes,
     )
 
 
@@ -2227,6 +2280,7 @@ _BASE_CATALOG: tuple[CatalogModel, ...] = (
             "the same weights as a resident INT8 model instead."
         ),
     ),
+    *(_tinyasr(*row) for row in TINYASR_FILES),
 )
 
 _PINNED_CATALOG: tuple[CatalogModel, ...] = apply_pins(_BASE_CATALOG)

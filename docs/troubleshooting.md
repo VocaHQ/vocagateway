@@ -162,13 +162,21 @@ try MLX Whisper Turbo 4-bit or a smaller WhisperKit model before changing
 network or iPhone settings. MLX requires a native arm64 macOS gateway installed
 with `uv sync --extra engines --extra apple`; it is unavailable inside Docker.
 
+## A TinyASR model says it needs the TinyASR library
+
+The models run on a library that a native install builds itself. Install git and
+[Rust](https://rustup.rs), then run `python3 scripts/build_tinyasr.py` and select
+the model again. If the message says the library's version is too old, run the
+script again: an update to the models needed a newer one. The desktop app does
+not include the library yet.
+
 ## Linux transcription is still slow
 
 Use the Pair & test tab's three-run benchmark, which reports the warm
 second/third run. Model load should be zero after the first persistent-engine
 request. Check:
 
-- the active engine is `sherpa-onnx`, Moonshine, `faster-whisper`, or a
+- the active engine is `sherpa-onnx`, Moonshine, TinyASR, `faster-whisper`, or a
   `whisper.cpp` model served by the resident worker. The benchmark's warm runs
   should report a model load of zero; a load cost on every run means the worker
   is not up and each request is paying a fresh `whisper-cli` start. `ps` inside
@@ -320,7 +328,7 @@ screenshot. See [configuration.md](configuration.md).
 
 The gateway loads one model. How many clips it decodes at once is the tighter of
 `VOCAGATEWAY_MAX_CONCURRENT_TRANSCRIPTIONS` (default 2) and the engine: in-process
-models (Whisper, MLX, sherpa-onnx, Moonshine) stay at one decode because they
+models (Whisper, MLX, sherpa-onnx, Moonshine, TinyASR) stay at one decode because they
 share decoder or GPU state; Handy, headless VocaMac, and whisper.cpp's CLI can
 run two. FFmpeg normalisation always overlaps, so the second phone is not stuck
 behind the first's audio conversion or transcript cleanup.
